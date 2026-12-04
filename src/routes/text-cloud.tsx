@@ -151,6 +151,7 @@ function WordCloudPage() {
 		navigate({
 			to: "/text-cloud",
 			search: getGeneratorSearchForUrl(next),
+			// Live typing must replace the current history entry, not push one per keystroke.
 			replace: true,
 			resetScroll: false,
 		});
