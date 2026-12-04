@@ -6,6 +6,7 @@ import {
 	getCloudData,
 	getCloudOptions,
 	getHiddenLanguagesSet,
+	getHiddenTranslations,
 	getTranslatorPalette,
 	getTranslatorSearchForUrl,
 	getVisibleTranslations,
@@ -162,6 +163,24 @@ describe("getVisibleTranslations", () => {
 		expect(getVisibleTranslations(translations, new Set())).toEqual([
 			["fr", "bonjour"],
 		]);
+	});
+});
+
+describe("getHiddenTranslations", () => {
+	it("returns only languages that were removed from the cloud", () => {
+		const translations = new Map([
+			["fr", "bonjour"],
+			["es", "hola"],
+			["de", "hallo"],
+		]);
+		expect(getHiddenTranslations(translations, new Set(["es", "it"]))).toEqual([
+			["es", "hola"],
+		]);
+	});
+
+	it("returns an empty list when nothing was removed", () => {
+		const translations = new Map([["fr", "bonjour"]]);
+		expect(getHiddenTranslations(translations, new Set())).toEqual([]);
 	});
 });
 

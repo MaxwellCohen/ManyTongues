@@ -99,6 +99,27 @@ describe("TranslationsAccordion", () => {
 		expect(onRemoveLanguage).toHaveBeenCalledWith("fr");
 	});
 
+	it("calls onRestoreLanguage when Restore clicked", () => {
+		const onRestoreLanguage = vi.fn();
+		const { container } = render(
+			<TranslationsAccordion
+				visibleTranslations={[]}
+				hiddenTranslations={[["es", "hola"]]}
+				weights={new Map([["es", 50]])}
+				onWeightChange={vi.fn()}
+				onRemoveLanguage={vi.fn()}
+				onRestoreLanguage={onRestoreLanguage}
+				onBlur={vi.fn()}
+			/>,
+		);
+		expect(container.textContent).toContain("removed languages");
+		const restoreButton = Array.from(container.querySelectorAll("button")).find(
+			(b) => b.textContent?.trim() === "Restore",
+		);
+		fireEvent.click(restoreButton!);
+		expect(onRestoreLanguage).toHaveBeenCalledWith("es");
+	});
+
 	it("calls onWeightChange when weight changes after debounce", () => {
 		const onWeightChange = vi.fn();
 		const { container } = render(

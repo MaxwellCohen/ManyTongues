@@ -33,6 +33,17 @@ export function getVisibleTranslations(
 	);
 }
 
+/** Translations that were removed from the cloud but can still be restored. */
+export function getHiddenTranslations(
+	translations: Map<string, string>,
+	hiddenLanguages: Set<string>,
+): [string, string][] {
+	if (hiddenLanguages.size === 0) return [];
+	return Array.from(translations.entries()).filter(([lang]) =>
+		hiddenLanguages.has(lang),
+	);
+}
+
 /** Word cloud items: source phrase (if any) plus visible translations with clamped weights. */
 export function getCloudData(
 	formState: FullExperimentalTranslatorSearch,
