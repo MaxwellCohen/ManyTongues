@@ -1,7 +1,20 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPendingSearch } from "#/features/word-cloud/flushPendingSearch";
 import SourceTextPanel, { SOURCE_TEXT_DEBOUNCE_MS } from "./SourceTextPanel";
+
+vi.mock("#/features/word-cloud/readTextCloudFile", async (importOriginal) => {
+	const actual =
+		await importOriginal<
+			typeof import("#/features/word-cloud/readTextCloudFile")
+		>();
+	return {
+		...actual,
+		readTextCloudFile: vi.fn(actual.readTextCloudFile),
+	};
+});
+
+import { readTextCloudFile } from "#/features/word-cloud/readTextCloudFile";
 
 describe("SourceTextPanel", () => {
 	beforeEach(() => {
@@ -112,5 +125,56 @@ describe("SourceTextPanel", () => {
 		unmount();
 
 		expect(onValueChange).toHaveBeenCalledWith("leaving soon");
+	});
+
+	it("loads an allowed text file into the source panel", async () => {
+		vi.useRealTimers();
+		vi.mocked(readTextCloudFile).mockResolvedValue({
+			ok: true,
+			text: "loaded from disk",
+			fileName: "notes.txt",
+		});
+		const onValueChange = vi.fn();
+		const { container } = render(
+			<SourceTextPanel value="start" onValueChange={onValueChange} />,
+		);
+		const input = container.querySelector('input[type="file"]');
+		const file = new File(["loaded from disk"], "notes.txt", {
+			type: "text/plain",
+		});
+
+		await act(async () => {
+			fireEvent.change(input!, { target: { files: [file] } });
+		});
+
+		await waitFor(() => {
+			expect(onValueChange).toHaveBeenCalledWith("loaded from disk");
+		});
+		expect(container.querySelector("textarea")!.value).toBe("loaded from disk");
+		vi.useFakeTimers();
+	});
+
+	it("shows an error when the file cannot be loaded", async () => {
+		vi.useRealTimers();
+		vi.mocked(readTextCloudFile).mockResolvedValue({
+			ok: false,
+			error: "Choose a plain text or Markdown file (.txt or .md).",
+		});
+		const onValueChange = vi.fn();
+		const { container } = render(
+			<SourceTextPanel value="start" onValueChange={onValueChange} />,
+		);
+		const input = container.querySelector('input[type="file"]');
+		const file = new File(["nope"], "photo.png", { type: "image/png" });
+
+		await act(async () => {
+			fireEvent.change(input!, { target: { files: [file] } });
+		});
+
+		await waitFor(() => {
+			expect(container.textContent).toMatch(/plain text or Markdown/i);
+		});
+		expect(onValueChange).not.toHaveBeenCalled();
+		vi.useFakeTimers();
 	});
 });
