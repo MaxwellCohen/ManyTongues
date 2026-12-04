@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import WordFrequencyList from "./WordFrequencyList";
 
 describe("WordFrequencyList", () => {
@@ -30,5 +30,29 @@ describe("WordFrequencyList", () => {
 		expect(container.textContent).toContain("word");
 		expect(container.textContent).toContain("2");
 		expect(container.querySelector("caption")?.textContent).toMatch(/2 words/i);
+	});
+
+	it("toggles exclude when a word button is activated", () => {
+		const onToggleExclude = vi.fn();
+		const { container } = render(
+			<WordFrequencyList
+				words={[
+					{ text: "cloud", value: 5 },
+					{ text: "noise", value: 2, excluded: true },
+				]}
+				onToggleExclude={onToggleExclude}
+			/>,
+		);
+
+		const cloudButton = Array.from(container.querySelectorAll("button")).find(
+			(button) => button.getAttribute("aria-label")?.includes("cloud"),
+		);
+		fireEvent.click(cloudButton!);
+		expect(onToggleExclude).toHaveBeenCalledWith("cloud");
+
+		const noiseButton = Array.from(container.querySelectorAll("button")).find(
+			(button) => button.getAttribute("aria-pressed") === "true",
+		);
+		expect(noiseButton?.className).toMatch(/line-through/);
 	});
 });

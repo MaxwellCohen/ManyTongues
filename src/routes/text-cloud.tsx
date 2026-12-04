@@ -37,6 +37,7 @@ import {
 	translatorCloud2ShapeOptions,
 	wordCloudEngineOptions,
 } from "#/features/word-cloud/textCloudState";
+import { toggleCustomExclude } from "#/features/word-cloud/toggleCustomExclude";
 import { hashWordForColor } from "#/features/word-cloud/translateState";
 import {
 	degToRad,
@@ -163,35 +164,57 @@ function WordCloudPage() {
 
 	const experimental = isExperimentalEngine(resolvedSearch.engine);
 
-	const excludeSet = useMemo(() => {
+	const stopwordExcludeSet = useMemo(() => {
+		if (!resolvedSearch.filterStopwords) return undefined;
+		return new Set<string>(DEFAULT_STOPWORDS);
+	}, [resolvedSearch.filterStopwords]);
+
+	const customExcludeSet = useMemo(() => {
 		const set = new Set<string>();
-		if (resolvedSearch.filterStopwords) {
-			for (const w of DEFAULT_STOPWORDS) set.add(w);
-		}
 		for (const w of resolvedSearch.customExclude) {
 			const t = normalizeWordToken(w);
 			if (t) set.add(t);
 		}
-		return set.size > 0 ? set : undefined;
-	}, [resolvedSearch.filterStopwords, resolvedSearch.customExclude]);
+		return set;
+	}, [resolvedSearch.customExclude]);
 
-	const countedWords = useMemo(
+	const rankedWords = useMemo(
 		() =>
 			filterWordsByMinLength(
 				tokenizeAndCount(resolvedSearch.input, {
-					exclude: excludeSet,
+					exclude: stopwordExcludeSet,
 				}),
 				resolvedSearch.minWordLength,
 			),
-		[resolvedSearch.input, excludeSet, resolvedSearch.minWordLength],
+		[resolvedSearch.input, stopwordExcludeSet, resolvedSearch.minWordLength],
 	);
+
+	const frequencyWords = useMemo(
+		() =>
+			limitCloudWords(rankedWords, Math.max(resolvedSearch.maxWords, 100)).map(
+				(word) => ({
+					...word,
+					excluded: customExcludeSet.has(word.text),
+				}),
+			),
+		[rankedWords, resolvedSearch.maxWords, customExcludeSet],
+	);
+
 	const words = useMemo(
-		() => limitCloudWords(countedWords, resolvedSearch.maxWords),
-		[countedWords, resolvedSearch.maxWords],
+		() =>
+			limitCloudWords(
+				rankedWords.filter((word) => !customExcludeSet.has(word.text)),
+				resolvedSearch.maxWords,
+			),
+		[rankedWords, customExcludeSet, resolvedSearch.maxWords],
 	);
 	const hasWords = words.length > 0;
 	const hasSourceText = resolvedSearch.input.trim().length > 0;
-	const hiddenWordCount = countedWords.length - words.length;
+	const hiddenWordCount = Math.max(
+		0,
+		rankedWords.filter((word) => !customExcludeSet.has(word.text)).length -
+			words.length,
+	);
 	const emptyCloudMessage = hasSourceText
 		? "> No words match the current filters. Loosen Word filters to draw a cloud."
 		: "> Add text or load a file to see your word cloud preview.";
@@ -395,9 +418,22 @@ function WordCloudPage() {
 					<Accordion title="Word frequencies" defaultOpen={false}>
 						<div className="pt-1">
 							<p className="mb-2 font-mono text-xs text-muted-ink">
-								{"// counts for the words currently drawn in the cloud."}
+								{
+									"// click a word to exclude it from the cloud, or click again to restore it."
+								}
 							</p>
-							<WordFrequencyList words={words} hasSourceText={hasSourceText} />
+							<WordFrequencyList
+								words={frequencyWords}
+								hasSourceText={hasSourceText}
+								onToggleExclude={(word) => {
+									updateSearch({
+										customExclude: toggleCustomExclude(
+											resolvedSearch.customExclude,
+											word,
+										),
+									});
+								}}
+							/>
 						</div>
 					</Accordion>
 				</div>
