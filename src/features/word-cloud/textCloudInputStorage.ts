@@ -102,6 +102,3 @@ export function getTextCloudSearchForUrl(
 export function isTextCloudInputLocalOnly(input: string): boolean {
 	return shouldStoreTextCloudInputLocally(input);
 }
-
-/** Exposed for tests that need the default sample length assumptions. */
-export const TEXT_CLOUD_DEFAULT_INPUT = DEFAULT_GENERATOR_SEARCH.input;
