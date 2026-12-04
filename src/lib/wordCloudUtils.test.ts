@@ -193,6 +193,21 @@ describe("wordCloudUtils constants", () => {
 		expect(DEFAULT_STOPWORDS).toContain("the");
 		expect(DEFAULT_STOPWORDS).toContain("of");
 		expect(DEFAULT_STOPWORDS).toContain("and");
+		expect(DEFAULT_STOPWORDS).toContain("you");
+		expect(DEFAULT_STOPWORDS).toContain("this");
+		expect(DEFAULT_STOPWORDS).toContain("but");
+		expect(DEFAULT_STOPWORDS).toContain("or");
+		expect(DEFAULT_STOPWORDS).toContain("not");
+		expect(DEFAULT_STOPWORDS).toContain("have");
+		expect(DEFAULT_STOPWORDS).toContain("don't");
+		expect(DEFAULT_STOPWORDS).toContain("it's");
+		expect(DEFAULT_STOPWORDS).toContain("we're");
+	});
+
+	it("keeps DEFAULT_STOPWORDS sorted and unique", () => {
+		const list = [...DEFAULT_STOPWORDS];
+		expect(list).toEqual([...list].sort((a, b) => a.localeCompare(b)));
+		expect(new Set(list).size).toBe(list.length);
 	});
 
 	it("exports SCALE_OPTIONS", () => {

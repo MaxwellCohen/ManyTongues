@@ -308,7 +308,7 @@ function WordCloudPage() {
 					<Accordion title="Word filters" defaultOpen={false}>
 						<div className="space-y-4 pt-1">
 							<WordCloudOptionCheckboxField
-								label="Exclude common words (the, of, and, a, …)"
+								label="Exclude common words (the, you, don't, …)"
 								checked={resolvedSearch.filterStopwords}
 								defaultChecked={resolvedSearch.filterStopwords}
 								onChange={(checked) =>
