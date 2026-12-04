@@ -54,8 +54,11 @@ export function applyPhraseTranslationResult(
 	result: GetOrTranslateResult,
 	resolvedSearch: FullExperimentalTranslatorSearch,
 	phrase: string,
-	options?: { syncInputOnFailure?: boolean },
+	options?: { syncInputOnFailure?: boolean; sourceLanguage?: string },
 ): ApplyPhraseTranslationResult {
+	const sourceLanguage =
+		options?.sourceLanguage ?? resolvedSearch.sourceLanguage;
+
 	if (isTranslateSuccess(result)) {
 		const nextWeights = resolvedSearch.weights
 			? mergeWeightsForTranslations(
@@ -72,6 +75,7 @@ export function applyPhraseTranslationResult(
 			urlPatch: getTranslatorSearchForUrl({
 				...resolvedSearch,
 				input: phrase,
+				sourceLanguage,
 				translated: true,
 				weights: serializeWeights(nextWeights),
 				hiddenLanguages: nextHiddenLanguages,
@@ -84,6 +88,7 @@ export function applyPhraseTranslationResult(
 		error: formatTranslateFailure(result),
 		urlPatch: getTranslatorSearchForUrl({
 			...resolvedSearch,
+			sourceLanguage,
 			...(options?.syncInputOnFailure ? { input: phrase } : {}),
 			translated: false,
 		}),

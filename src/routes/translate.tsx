@@ -118,18 +118,22 @@ function TranslatorPhraseInputPanel({
 	error,
 	translationCount,
 	formInput,
+	recentPhrases,
 	updateSearch,
 	requestTranslate,
 	onRetry,
+	onClearRecent,
 }: {
 	resolvedSearch: FullExperimentalTranslatorSearch;
 	loading: boolean;
 	error: string | null;
 	translationCount: number;
 	formInput: string;
+	recentPhrases: ReturnType<typeof useTranslatePage>["recentPhrases"];
 	updateSearch: ReturnType<typeof useTranslatePage>["updateSearch"];
 	requestTranslate: ReturnType<typeof useTranslatePage>["requestTranslate"];
 	onRetry: () => void;
+	onClearRecent: ReturnType<typeof useTranslatePage>["clearRecentPhrases"];
 }) {
 	return (
 		<div>
@@ -141,6 +145,7 @@ function TranslatorPhraseInputPanel({
 				loading={loading}
 				error={error}
 				translationCount={translationCount}
+				recentPhrases={recentPhrases}
 				onSourceLanguageChange={(sourceLanguage) => {
 					updateSearch({ sourceLanguage, translated: false });
 				}}
@@ -153,6 +158,15 @@ function TranslatorPhraseInputPanel({
 					updateSearch(inputChanged ? { input, translated: false } : { input });
 				}}
 				onRetry={onRetry}
+				onSelectRecent={(entry) => {
+					updateSearch({
+						input: entry.phrase,
+						sourceLanguage: entry.sourceLanguage,
+						translated: false,
+					});
+					requestTranslate(entry.phrase, entry.sourceLanguage);
+				}}
+				onClearRecent={onClearRecent}
 			/>
 		</div>
 	);
@@ -250,6 +264,8 @@ function TranslatorWordCloudContent({
 		hasWords,
 		palette,
 		cloudOptions,
+		recentPhrases,
+		clearRecentPhrases,
 	} = useTranslatePage({
 		resolvedSearch,
 		onSyncToUrl,
@@ -295,9 +311,11 @@ function TranslatorWordCloudContent({
 			error={error}
 			translationCount={translations.size}
 			formInput={formState.input}
+			recentPhrases={recentPhrases}
 			updateSearch={updateSearch}
 			requestTranslate={requestTranslate}
 			onRetry={() => requestTranslate()}
+			onClearRecent={clearRecentPhrases}
 		/>
 	);
 

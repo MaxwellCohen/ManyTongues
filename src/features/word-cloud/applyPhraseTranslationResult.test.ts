@@ -67,4 +67,16 @@ describe("applyPhraseTranslationResult", () => {
 		expect(result.urlPatch.input).toBe("new phrase");
 		expect(result.urlPatch.translated).toBeUndefined();
 	});
+
+	it("can override sourceLanguage in the url patch", () => {
+		const result = applyPhraseTranslationResult(
+			{ ok: true, translations: { fr: "bonjour" } },
+			{ ...DEFAULT_TRANSLATOR_SEARCH, sourceLanguage: "en", weights: "" },
+			"hola",
+			{ sourceLanguage: "es" },
+		);
+
+		expect(result.urlPatch.sourceLanguage).toBe("es");
+		expect(result.urlPatch.input).toBe("hola");
+	});
 });

@@ -4,9 +4,11 @@ import { Field, FieldControl, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import {
+	NEON_GHOST_BUTTON_CLASS,
 	NEON_PRIMARY_BUTTON_CLASS,
 	NEON_PROMPT_FIELD_CLASS,
 } from "#/features/word-cloud/components/neon";
+import type { RecentTranslatorPhrase } from "#/features/word-cloud/translatorPhraseHistory";
 import { MAX_PHRASE_LENGTH } from "#/lib/phraseTranslation/validation";
 import { TRANSLATOR_SOURCE_LANGUAGE_OPTIONS } from "#/lib/translatorSourceLanguages";
 
@@ -16,10 +18,13 @@ type TranslatorInputFormProps = {
 	loading: boolean;
 	error: string | null;
 	translationCount: number;
+	recentPhrases?: RecentTranslatorPhrase[];
 	onSourceLanguageChange: (sourceLanguage: string) => void;
 	onTranslate: (input: string) => void;
 	onBlur: (input: string) => void;
 	onRetry?: () => void;
+	onSelectRecent?: (entry: RecentTranslatorPhrase) => void;
+	onClearRecent?: () => void;
 };
 
 export function TranslatorInputForm({
@@ -28,10 +33,13 @@ export function TranslatorInputForm({
 	loading,
 	error,
 	translationCount,
+	recentPhrases = [],
 	onSourceLanguageChange,
 	onTranslate,
 	onBlur,
 	onRetry,
+	onSelectRecent,
+	onClearRecent,
 }: TranslatorInputFormProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [hasContent, setHasContent] = useState(Boolean(initialInput?.trim()));
@@ -151,6 +159,39 @@ export function TranslatorInputForm({
 					</Button>
 				) : null}
 			</div>
+
+			{recentPhrases.length > 0 && onSelectRecent ? (
+				<div className="flex flex-col gap-2 px-1">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<p className="font-mono text-xs text-muted-ink">Recent phrases</p>
+						{onClearRecent ? (
+							<button
+								type="button"
+								className={NEON_GHOST_BUTTON_CLASS}
+								onClick={onClearRecent}
+							>
+								Clear recent
+							</button>
+						) : null}
+					</div>
+					<ul className="flex flex-wrap gap-2">
+						{recentPhrases.map((entry) => (
+							<li key={`${entry.sourceLanguage}:${entry.phrase}:${entry.savedAt}`}>
+								<button
+									type="button"
+									disabled={loading}
+									className={NEON_GHOST_BUTTON_CLASS}
+									onClick={() => onSelectRecent(entry)}
+									aria-label={`Translate “${entry.phrase}” from ${entry.sourceLanguage}`}
+								>
+									<span className="text-neon-cyan">{entry.sourceLanguage}</span>{" "}
+									{entry.phrase}
+								</button>
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
 		</div>
 	);
 }
