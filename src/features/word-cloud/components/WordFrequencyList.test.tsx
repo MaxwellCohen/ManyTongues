@@ -8,7 +8,14 @@ describe("WordFrequencyList", () => {
 		expect(container.textContent).toContain("Add source text");
 	});
 
-	it("lists words with their counts", () => {
+	it("explains when filters removed every word", () => {
+		const { container } = render(
+			<WordFrequencyList words={[]} hasSourceText />,
+		);
+		expect(container.textContent).toMatch(/current filters/i);
+	});
+
+	it("lists words with their counts in a table", () => {
 		const { container } = render(
 			<WordFrequencyList
 				words={[
@@ -17,9 +24,11 @@ describe("WordFrequencyList", () => {
 				]}
 			/>,
 		);
+		expect(container.querySelector("table")).toBeTruthy();
 		expect(container.textContent).toContain("cloud");
 		expect(container.textContent).toContain("5");
 		expect(container.textContent).toContain("word");
 		expect(container.textContent).toContain("2");
+		expect(container.querySelector("caption")?.textContent).toMatch(/2 words/i);
 	});
 });

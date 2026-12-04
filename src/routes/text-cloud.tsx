@@ -4,10 +4,9 @@ import { useMemo } from "react";
 import { z } from "zod";
 import PageHero from "#/components/layout/PageHero";
 import Accordion from "#/components/shell/Accordion";
-import {
-	NEON_TEXT_INPUT_CLASS,
-	NeonCard,
-} from "#/features/word-cloud/components/neon";
+import { Field, FieldControl, FieldLabel } from "#/components/ui/field";
+import { Input } from "#/components/ui/input";
+import { NeonCard } from "#/features/word-cloud/components/neon";
 import WordCloudOptionCheckboxField from "#/features/word-cloud/components/option-fields/WordCloudOptionCheckboxField";
 import WordCloudOptionNumberField from "#/features/word-cloud/components/option-fields/WordCloudOptionNumberField";
 import SourceTextPanel from "#/features/word-cloud/components/SourceTextPanel";
@@ -186,7 +185,11 @@ function WordCloudPage() {
 		[countedWords, resolvedSearch.maxWords],
 	);
 	const hasWords = words.length > 0;
+	const hasSourceText = resolvedSearch.input.trim().length > 0;
 	const hiddenWordCount = countedWords.length - words.length;
+	const emptyCloudMessage = hasSourceText
+		? "> No words match the current filters. Loosen Word filters to draw a cloud."
+		: "> Add text or load a file to see your word cloud preview.";
 
 	const palette = useMemo(
 		() => getGeneratorPalette(resolvedSearch.colors),
@@ -288,6 +291,7 @@ function WordCloudPage() {
 								hasWords={hasWords}
 								options={cloud2Options}
 								downloadName={resolvedSearch.input}
+								emptyMessage={emptyCloudMessage}
 							/>
 						) : (
 							<WordCloudCanvas
@@ -298,6 +302,7 @@ function WordCloudPage() {
 								hasWords={hasWords}
 								options={classicOptions}
 								downloadName={resolvedSearch.input}
+								emptyMessage={emptyCloudMessage}
 							/>
 						)}
 					</div>
@@ -349,27 +354,27 @@ function WordCloudPage() {
 								onChange={(minWordLength) => updateSearch({ minWordLength })}
 								onBlur={(minWordLength) => updateSearch({ minWordLength })}
 							/>
-							<label className="block">
-								<span className="mb-1.5 block font-mono text-xs font-medium text-sea-ink-soft">
-									Also exclude (comma-separated)
-								</span>
-								<input
-									key={`customExclude-${resolvedSearch.customExclude.join(",")}`}
-									type="text"
-									className={NEON_TEXT_INPUT_CLASS}
-									placeholder="e.g. said, like, just"
-									defaultValue={resolvedSearch.customExclude.join(", ")}
-									onBlur={(e) => {
-										const raw = e.target.value
-											.split(",")
-											.map((s) => normalizeWordToken(s))
-											.filter(Boolean);
-										const prev = resolvedSearch.customExclude.join(", ");
-										const next = raw.join(", ");
-										if (next !== prev) updateSearch({ customExclude: raw });
-									}}
-								/>
-							</label>
+							<Field
+								key={`customExclude-${resolvedSearch.customExclude.join(",")}`}
+							>
+								<FieldLabel>Also exclude (comma-separated)</FieldLabel>
+								<FieldControl>
+									<Input
+										type="text"
+										placeholder="e.g. said, like, just"
+										defaultValue={resolvedSearch.customExclude.join(", ")}
+										onBlur={(e) => {
+											const raw = e.target.value
+												.split(",")
+												.map((s) => normalizeWordToken(s))
+												.filter(Boolean);
+											const prev = resolvedSearch.customExclude.join(", ");
+											const next = raw.join(", ");
+											if (next !== prev) updateSearch({ customExclude: raw });
+										}}
+									/>
+								</FieldControl>
+							</Field>
 						</div>
 					</Accordion>
 
@@ -378,7 +383,7 @@ function WordCloudPage() {
 							<p className="mb-2 font-mono text-xs text-muted-ink">
 								{"// counts for the words currently drawn in the cloud."}
 							</p>
-							<WordFrequencyList words={words} />
+							<WordFrequencyList words={words} hasSourceText={hasSourceText} />
 						</div>
 					</Accordion>
 				</div>

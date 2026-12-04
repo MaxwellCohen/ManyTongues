@@ -169,6 +169,7 @@ export default function WordCloud2Canvas({
 	options = {},
 	downloadName,
 	prompt,
+	emptyMessage = "> Add text or translations to see your word cloud preview.",
 	children,
 }: {
 	words: { text: string; value: number }[];
@@ -180,13 +181,16 @@ export default function WordCloud2Canvas({
 	downloadName?: string;
 	/** Optional prompt bar rendered at the top of the cloud screen. */
 	prompt?: React.ReactNode;
+	/** Shown when mounted but the cloud has nothing to draw. */
+	emptyMessage?: string;
 	children?: React.ReactNode;
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [WordCloudLib, setWordCloudLib] = useState<
-		((el: HTMLElement, opts: Record<string, unknown>) => void) | null
-	>(null);
+	const [WordCloudLib, setWordCloudLib] = useState<{
+		(el: HTMLElement, opts: Record<string, unknown>): void;
+		stop?: () => void;
+	} | null>(null);
 	const [size, setSize] = useState<[number, number]>([
 		FALLBACK_WIDTH,
 		FALLBACK_HEIGHT,
@@ -196,7 +200,9 @@ export default function WordCloud2Canvas({
 	useEffect(() => {
 		let cancelled = false;
 		import("wordcloud").then((mod) => {
-			if (!cancelled && mod.default) setWordCloudLib(() => mod.default);
+			if (!cancelled && mod.default) {
+				setWordCloudLib(() => mod.default);
+			}
 		});
 		return () => {
 			cancelled = true;
@@ -263,6 +269,7 @@ export default function WordCloud2Canvas({
 		}
 		return () => {
 			cancelled = true;
+			WordCloudLib.stop?.();
 		};
 	}, [WordCloudLib, words, hasWords, size, backgroundColor, options]);
 
@@ -302,7 +309,7 @@ export default function WordCloud2Canvas({
 				ref={containerRef}
 				role="img"
 				aria-label={accessibilitySummary}
-				className="relative m-4 flex h-[340px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
+				className="relative m-3 flex h-[300px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
 				style={{
 					backgroundColor: sanitizeWordCloudBackground(backgroundColor),
 				}}
@@ -323,7 +330,7 @@ export default function WordCloud2Canvas({
 					</>
 				) : (
 					<p className="max-w-sm px-6 text-center font-mono text-sm text-muted-ink">
-						&gt; Add text or translations to see your word cloud preview.
+						{emptyMessage}
 					</p>
 				)}
 			</div>

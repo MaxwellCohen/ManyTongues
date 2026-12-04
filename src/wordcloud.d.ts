@@ -3,9 +3,14 @@
  * @see https://www.npmjs.com/package/wordcloud
  */
 declare module "wordcloud" {
-	function WordCloud(
-		elements: HTMLElement | HTMLElement[],
-		options: Record<string, unknown>,
-	): void;
+	interface WordCloudFn {
+		(
+			elements: HTMLElement | HTMLElement[],
+			options: Record<string, unknown>,
+		): void;
+		stop: () => void;
+	}
+
+	const WordCloud: WordCloudFn;
 	export default WordCloud;
 }

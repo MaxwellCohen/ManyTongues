@@ -7,6 +7,7 @@ import {
 	NEON_PRIMARY_BUTTON_CLASS,
 	NEON_PROMPT_FIELD_CLASS,
 } from "#/features/word-cloud/components/neon";
+import { MAX_PHRASE_LENGTH } from "#/lib/phraseTranslation/validation";
 import { TRANSLATOR_SOURCE_LANGUAGE_OPTIONS } from "#/lib/translatorSourceLanguages";
 
 type TranslatorInputFormProps = {
@@ -34,6 +35,9 @@ export function TranslatorInputForm({
 }: TranslatorInputFormProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [hasContent, setHasContent] = useState(Boolean(initialInput?.trim()));
+	const [characterCount, setCharacterCount] = useState(
+		() => initialInput?.length ?? 0,
+	);
 
 	const handleTranslate = () => {
 		const value = inputRef.current?.value ?? "";
@@ -46,7 +50,9 @@ export function TranslatorInputForm({
 	};
 
 	const handleInput = () => {
-		setHasContent(Boolean(inputRef.current?.value.trim()));
+		const value = inputRef.current?.value ?? "";
+		setHasContent(Boolean(value.trim()));
+		setCharacterCount(value.length);
 	};
 
 	return (
@@ -89,8 +95,10 @@ export function TranslatorInputForm({
 								ref={inputRef}
 								type="text"
 								defaultValue={initialInput}
+								maxLength={MAX_PHRASE_LENGTH}
 								className="h-12 rounded-none border-0 bg-transparent px-0 text-base focus-visible:border-0 focus-visible:shadow-none focus-visible:ring-0"
 								aria-invalid={Boolean(error)}
+								aria-describedby="translator-char-count"
 								onKeyDown={(e) => {
 									if (e.key !== "Enter") return;
 									e.preventDefault();
@@ -119,6 +127,16 @@ export function TranslatorInputForm({
 				aria-live="polite"
 				className="flex min-h-5 flex-wrap items-center gap-x-4 gap-y-2 px-1 font-mono text-xs"
 			>
+				<p
+					id="translator-char-count"
+					className={
+						characterCount >= MAX_PHRASE_LENGTH
+							? "text-neon-pink"
+							: "text-muted-ink"
+					}
+				>
+					{characterCount}/{MAX_PHRASE_LENGTH}
+				</p>
 				{error ? <p className="font-medium text-neon-pink">! {error}</p> : null}
 				{translationCount > 0 && !loading ? (
 					<p className="text-muted-ink">
