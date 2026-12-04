@@ -76,7 +76,22 @@ describe("WordCloudCanvas", () => {
 		expect(
 			container.querySelector('[data-testid="download-icon"]'),
 		).toBeTruthy();
+		expect(container.textContent).toContain("Copy link");
 		expect(container.textContent).toContain("Download PNG");
+	});
+
+	it("offers copy link even when the cloud is empty", () => {
+		const { container } = render(
+			<WordCloudCanvas
+				words={[]}
+				palette={["#111"]}
+				backgroundColor="#fff"
+				mounted={true}
+				hasWords={false}
+				options={defaultOptions}
+			/>,
+		);
+		expect(container.textContent).toContain("Copy link");
 	});
 
 	it("calls handleDownload when download button clicked", () => {

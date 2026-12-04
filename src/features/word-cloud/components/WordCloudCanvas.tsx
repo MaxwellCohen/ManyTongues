@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 import { DownloadIcon } from "#/components/icons";
+import CopyPageLinkButton from "#/features/word-cloud/components/CopyPageLinkButton";
 import ReactWordcloud from "#/features/word-cloud/components/cloud-render";
 import {
 	NEON_EXPORT_BUTTON_CLASS,
@@ -183,16 +184,19 @@ export default function WordCloudCanvas({
 				wordCount={mounted && hasWords ? words.length : null}
 				engine="classic"
 			>
-				{mounted && hasWords && (
-					<button
-						type="button"
-						onClick={handleDownload}
-						className={NEON_EXPORT_BUTTON_CLASS}
-					>
-						<DownloadIcon className="size-4" />
-						Download PNG
-					</button>
-				)}
+				<div className="flex flex-wrap items-center gap-2">
+					<CopyPageLinkButton />
+					{mounted && hasWords ? (
+						<button
+							type="button"
+							onClick={handleDownload}
+							className={NEON_EXPORT_BUTTON_CLASS}
+						>
+							<DownloadIcon className="size-4" />
+							Download PNG
+						</button>
+					) : null}
+				</div>
 			</NeonHud>
 			{children}
 		</section>
