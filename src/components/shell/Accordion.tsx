@@ -1,8 +1,4 @@
-import {
-	type DetailsHTMLAttributes,
-	type SyntheticEvent,
-	useState,
-} from "react";
+import { type DetailsHTMLAttributes, type ToggleEvent, useState } from "react";
 import { ChevronDownIcon } from "#/components/icons";
 import { cn } from "#/lib/cn";
 
@@ -19,7 +15,7 @@ export default function Accordion({
 }) {
 	const [open, setOpen] = useState(defaultOpen);
 
-	const handleToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
+	const handleToggle = (event: ToggleEvent<HTMLDetailsElement>) => {
 		setOpen(event.currentTarget.open);
 		onToggle?.(event);
 	};
