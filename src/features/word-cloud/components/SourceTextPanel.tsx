@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field, FieldControl, FieldLabel } from "#/components/ui/field";
 import { Textarea } from "#/components/ui/textarea";
 import {
@@ -6,14 +6,59 @@ import {
 	NeonCard,
 } from "#/features/word-cloud/components/neon";
 
+/** Pause before writing the draft into the shareable URL and the cloud. */
+export const SOURCE_TEXT_DEBOUNCE_MS = 300;
+
 export default function SourceTextPanel({
-	defaultValue,
+	value,
+	onValueChange,
 	onBlur,
 }: {
-	defaultValue: string;
-	onBlur: (value: string) => void;
+	value: string;
+	onValueChange: (value: string) => void;
+	onBlur?: (value: string) => void;
 }) {
-	const textareaRef = useRef<HTMLTextAreaElement>(null);
+	const [draft, setDraft] = useState(value);
+	const lastEmittedRef = useRef(value);
+	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const onValueChangeRef = useRef(onValueChange);
+	const onBlurRef = useRef(onBlur);
+	onValueChangeRef.current = onValueChange;
+	onBlurRef.current = onBlur;
+
+	useEffect(() => {
+		return () => {
+			if (timeoutRef.current) clearTimeout(timeoutRef.current);
+		};
+	}, []);
+
+	useEffect(() => {
+		if (value === lastEmittedRef.current) return;
+		if (timeoutRef.current) {
+			clearTimeout(timeoutRef.current);
+			timeoutRef.current = null;
+		}
+		lastEmittedRef.current = value;
+		setDraft(value);
+	}, [value]);
+
+	const emit = (next: string) => {
+		if (timeoutRef.current) {
+			clearTimeout(timeoutRef.current);
+			timeoutRef.current = null;
+		}
+		if (next === lastEmittedRef.current) return;
+		lastEmittedRef.current = next;
+		onValueChangeRef.current(next);
+	};
+
+	const scheduleEmit = (next: string) => {
+		if (timeoutRef.current) clearTimeout(timeoutRef.current);
+		timeoutRef.current = setTimeout(() => {
+			timeoutRef.current = null;
+			emit(next);
+		}, SOURCE_TEXT_DEBOUNCE_MS);
+	};
 
 	return (
 		<NeonCard>
@@ -27,9 +72,16 @@ export default function SourceTextPanel({
 					</span>
 					<FieldControl>
 						<Textarea
-							ref={textareaRef}
-							defaultValue={defaultValue}
-							onBlur={() => onBlur(textareaRef.current?.value ?? "")}
+							value={draft}
+							onChange={(event) => {
+								const next = event.target.value;
+								setDraft(next);
+								scheduleEmit(next);
+							}}
+							onBlur={(event) => {
+								emit(event.target.value);
+								onBlurRef.current?.(event.target.value);
+							}}
 							placeholder="Paste text, notes, a transcript, or lyrics..."
 							rows={10}
 							className="min-h-0 flex-1 resize-y rounded-none border-0 bg-transparent p-0 focus-visible:border-0 focus-visible:shadow-none focus-visible:ring-0"

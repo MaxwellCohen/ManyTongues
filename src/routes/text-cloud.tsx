@@ -271,18 +271,16 @@ function WordCloudPage() {
 			>
 				<div className="flex flex-col gap-3">
 					<SourceTextPanel
-						key={resolvedSearch.input}
-						defaultValue={resolvedSearch.input}
+						value={resolvedSearch.input}
+						onValueChange={(value) => updateSearch({ input: value })}
 						onBlur={(value) => {
-							updateSearch({ input: value });
-							if (value.trim()) {
-								const wordCount = value.trim().split(/\s+/).length;
-								posthog?.capture("text_cloud_text_entered", {
-									character_count: value.length,
-									word_count: wordCount,
-									engine: resolvedSearch.engine,
-								});
-							}
+							if (!value.trim()) return;
+							const wordCount = value.trim().split(/\s+/).length;
+							posthog?.capture("text_cloud_text_entered", {
+								character_count: value.length,
+								word_count: wordCount,
+								engine: resolvedSearch.engine,
+							});
 						}}
 					/>
 
