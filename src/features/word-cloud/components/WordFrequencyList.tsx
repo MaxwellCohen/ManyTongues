@@ -7,20 +7,29 @@ type WordFrequency = {
 export default function WordFrequencyList({
 	words,
 	hasSourceText = false,
+	itemLabel = "word",
+	itemLabelPlural = "words",
 	onToggleExclude,
 }: {
 	words: WordFrequency[];
 	/** True when source text exists but filters removed every word. */
 	hasSourceText?: boolean;
+	/** Singular label for each frequency row (word vs phrase). */
+	itemLabel?: string;
+	/** Plural label used in captions and empty states. */
+	itemLabelPlural?: string;
 	/** When set, each word becomes a toggle for the custom exclude list. */
 	onToggleExclude?: (word: string) => void;
 }) {
+	const heading =
+		itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1);
+
 	if (words.length === 0) {
 		return (
 			<p className="rounded-xl border border-dashed border-tint/12 px-4 py-5 text-center font-mono text-xs leading-relaxed text-muted-ink">
 				{hasSourceText
-					? "No words match the current filters. Loosen the filters to see frequencies."
-					: "Add source text to see word frequencies for the cloud."}
+					? `No ${itemLabelPlural} match the current filters. Loosen the filters to see frequencies.`
+					: `Add source text to see ${itemLabel} frequencies for the cloud.`}
 			</p>
 		);
 	}
@@ -29,9 +38,10 @@ export default function WordFrequencyList({
 		<div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
 			<table className="w-full border-collapse font-mono text-xs">
 				<caption className="sr-only">
-					{words.length} {words.length === 1 ? "word" : "words"} by frequency.
+					{words.length}{" "}
+					{words.length === 1 ? itemLabel : itemLabelPlural} by frequency.
 					{onToggleExclude
-						? " Activate a row to exclude or restore that word in the cloud."
+						? ` Activate a row to exclude or restore that ${itemLabel} in the cloud.`
 						: ""}
 				</caption>
 				<thead>
@@ -40,7 +50,7 @@ export default function WordFrequencyList({
 							scope="col"
 							className="sticky top-0 bg-panel py-1.5 font-medium"
 						>
-							Word
+							{heading}
 						</th>
 						<th
 							scope="col"

@@ -55,4 +55,18 @@ describe("WordFrequencyList", () => {
 		);
 		expect(noiseButton?.className).toMatch(/line-through/);
 	});
+
+	it("uses phrase labels when counting multi-word tokens", () => {
+		const { container } = render(
+			<WordFrequencyList
+				words={[{ text: "word cloud", value: 3 }]}
+				itemLabel="phrase"
+				itemLabelPlural="phrases"
+			/>,
+		);
+		expect(container.textContent).toContain("Phrase");
+		expect(container.querySelector("caption")?.textContent).toMatch(
+			/1 phrase/i,
+		);
+	});
 });

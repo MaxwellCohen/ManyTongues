@@ -60,6 +60,22 @@ describe("getGeneratorSearchForUrl", () => {
 		const state = { ...DEFAULT_GENERATOR_SEARCH, engine: "classic" as const };
 		expect(getGeneratorSearchForUrl(state)).toEqual({ engine: "classic" });
 	});
+
+	it("omits default word token mode and keeps phrase modes in the url", () => {
+		expect(resolveGeneratorSearch({}).tokenMode).toBe("words");
+		expect(
+			getGeneratorSearchForUrl({
+				...DEFAULT_GENERATOR_SEARCH,
+				tokenMode: "words",
+			}),
+		).toEqual({});
+		expect(
+			getGeneratorSearchForUrl({
+				...DEFAULT_GENERATOR_SEARCH,
+				tokenMode: "bigrams",
+			}),
+		).toEqual({ tokenMode: "bigrams" });
+	});
 });
 
 describe("getGeneratorPalette", () => {

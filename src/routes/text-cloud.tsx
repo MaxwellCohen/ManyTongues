@@ -9,6 +9,7 @@ import { Input } from "#/components/ui/input";
 import { NeonCard } from "#/features/word-cloud/components/neon";
 import WordCloudOptionCheckboxField from "#/features/word-cloud/components/option-fields/WordCloudOptionCheckboxField";
 import WordCloudOptionNumberField from "#/features/word-cloud/components/option-fields/WordCloudOptionNumberField";
+import WordCloudOptionSelectField from "#/features/word-cloud/components/option-fields/WordCloudOptionSelectField";
 import SourceTextPanel from "#/features/word-cloud/components/SourceTextPanel";
 import WordCloud2Canvas from "#/features/word-cloud/components/WordCloud2Canvas";
 import type { CloudStyleFormState } from "#/features/word-cloud/components/WordCloud2OptionsForm";
@@ -32,6 +33,7 @@ import {
 	type FullGeneratorSearch,
 	generatorScaleOptions,
 	generatorSpiralOptions,
+	generatorTokenModeOptions,
 	getGeneratorPalette,
 	translatorCloud2FontWeightOptions,
 	translatorCloud2ShapeOptions,
@@ -53,7 +55,10 @@ import {
 	MAX_WORD_LENGTH,
 	MIN_CLOUD_WORDS,
 	MIN_WORD_LENGTH,
+	ngramSizeForTokenMode,
 	normalizeWordToken,
+	TOKEN_MODE_OPTIONS,
+	type TokenMode,
 	tokenizeAndCount,
 } from "#/lib/wordCloudUtils";
 
@@ -62,6 +67,7 @@ const generatorSearchSchema = z.object({
 	engine: z.enum(wordCloudEngineOptions).optional(),
 	filterStopwords: booleanSearchParam.optional(),
 	customExclude: csvSearchParam.optional(),
+	tokenMode: z.enum(generatorTokenModeOptions).optional(),
 	maxWords: z.coerce
 		.number()
 		.int()
@@ -183,11 +189,22 @@ function WordCloudPage() {
 			filterWordsByMinLength(
 				tokenizeAndCount(resolvedSearch.input, {
 					exclude: stopwordExcludeSet,
+					ngramSize: ngramSizeForTokenMode(resolvedSearch.tokenMode),
 				}),
 				resolvedSearch.minWordLength,
 			),
-		[resolvedSearch.input, stopwordExcludeSet, resolvedSearch.minWordLength],
+		[
+			resolvedSearch.input,
+			stopwordExcludeSet,
+			resolvedSearch.minWordLength,
+			resolvedSearch.tokenMode,
+		],
 	);
+
+	const frequencyUnit =
+		resolvedSearch.tokenMode === "words" ? "word" : "phrase";
+	const frequencyUnitPlural =
+		resolvedSearch.tokenMode === "words" ? "words" : "phrases";
 
 	const frequencyWords = useMemo(
 		() =>
@@ -362,6 +379,18 @@ function WordCloudPage() {
 
 					<Accordion title="Word filters" defaultOpen={false}>
 						<div className="space-y-4 pt-1">
+							<WordCloudOptionSelectField
+								label="Count"
+								value={resolvedSearch.tokenMode}
+								defaultValue={resolvedSearch.tokenMode}
+								options={TOKEN_MODE_OPTIONS}
+								onChange={(tokenMode) =>
+									updateSearch({ tokenMode: tokenMode as TokenMode })
+								}
+								onBlur={(tokenMode) =>
+									updateSearch({ tokenMode: tokenMode as TokenMode })
+								}
+							/>
 							<WordCloudOptionCheckboxField
 								label="Exclude common words (the, you, don't, …)"
 								checked={resolvedSearch.filterStopwords}
@@ -372,7 +401,7 @@ function WordCloudPage() {
 								onBlur={(checked) => updateSearch({ filterStopwords: checked })}
 							/>
 							<WordCloudOptionNumberField
-								label="Max words in the cloud"
+								label={`Max ${frequencyUnitPlural} in the cloud`}
 								value={resolvedSearch.maxWords}
 								defaultValue={resolvedSearch.maxWords}
 								min={MIN_CLOUD_WORDS}
@@ -382,7 +411,11 @@ function WordCloudPage() {
 								onBlur={(maxWords) => updateSearch({ maxWords })}
 							/>
 							<WordCloudOptionNumberField
-								label="Minimum word length"
+								label={
+									resolvedSearch.tokenMode === "words"
+										? "Minimum word length"
+										: "Minimum phrase length"
+								}
 								value={resolvedSearch.minWordLength}
 								defaultValue={resolvedSearch.minWordLength}
 								min={MIN_WORD_LENGTH}
@@ -415,16 +448,23 @@ function WordCloudPage() {
 						</div>
 					</Accordion>
 
-					<Accordion title="Word frequencies" defaultOpen={false}>
+					<Accordion
+						title={
+							resolvedSearch.tokenMode === "words"
+								? "Word frequencies"
+								: "Phrase frequencies"
+						}
+						defaultOpen={false}
+					>
 						<div className="pt-1">
 							<p className="mb-2 font-mono text-xs text-muted-ink">
-								{
-									"// click a word to exclude it from the cloud, or click again to restore it."
-								}
+								{`// click a ${frequencyUnit} to exclude it from the cloud, or click again to restore it.`}
 							</p>
 							<WordFrequencyList
 								words={frequencyWords}
 								hasSourceText={hasSourceText}
+								itemLabel={frequencyUnit}
+								itemLabelPlural={frequencyUnitPlural}
 								onToggleExclude={(word) => {
 									updateSearch({
 										customExclude: toggleCustomExclude(

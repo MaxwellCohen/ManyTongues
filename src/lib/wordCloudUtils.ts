@@ -179,9 +179,32 @@ export const DEFAULT_STOPWORDS = [
 	"yourselves",
 ] as const;
 
+export type TokenMode = "words" | "bigrams" | "trigrams";
+
+export const TOKEN_MODE_OPTIONS = [
+	{ value: "words", label: "Single words", ngramSize: 1 },
+	{ value: "bigrams", label: "Two-word phrases", ngramSize: 2 },
+	{ value: "trigrams", label: "Three-word phrases", ngramSize: 3 },
+] as const satisfies ReadonlyArray<{
+	value: TokenMode;
+	label: string;
+	ngramSize: number;
+}>;
+
+export function ngramSizeForTokenMode(mode: TokenMode = "words"): number {
+	const match = TOKEN_MODE_OPTIONS.find((option) => option.value === mode);
+	return match?.ngramSize ?? 1;
+}
+
 export type TokenizeOptions = {
 	/** When set, tokens in this set (lowercased) are excluded from counts. */
 	exclude?: Set<string>;
+	/**
+	 * Sliding n-gram size over normalized tokens. Defaults to 1 (single words).
+	 * Excluded tokens are dropped from the stream before n-grams are built, so
+	 * stopword filtering still shapes phrase clouds.
+	 */
+	ngramSize?: number;
 };
 
 const CURLY_APOSTROPHE = /[’‘ʼ]/g;
@@ -209,14 +232,28 @@ export function tokenizeAndCount(
 	options?: TokenizeOptions,
 ): { text: string; value: number }[] {
 	const exclude = options?.exclude;
-	const counts = new Map<string, number>();
+	const ngramSize = Math.max(1, Math.floor(options?.ngramSize ?? 1));
+	const tokens: string[] = [];
 	for (const part of text.split(WORD_SEPARATOR)) {
 		const token = normalizeWordToken(part);
 		if (!token || exclude?.has(token)) continue;
-		counts.set(token, (counts.get(token) ?? 0) + 1);
+		tokens.push(token);
 	}
+
+	const counts = new Map<string, number>();
+	if (ngramSize === 1) {
+		for (const token of tokens) {
+			counts.set(token, (counts.get(token) ?? 0) + 1);
+		}
+	} else {
+		for (let index = 0; index <= tokens.length - ngramSize; index += 1) {
+			const gram = tokens.slice(index, index + ngramSize).join(" ");
+			counts.set(gram, (counts.get(gram) ?? 0) + 1);
+		}
+	}
+
 	return Array.from(counts.entries())
-		.map(([text, value]) => ({ text, value }))
+		.map(([tokenText, value]) => ({ text: tokenText, value }))
 		.sort((a, b) => b.value - a.value);
 }
 
