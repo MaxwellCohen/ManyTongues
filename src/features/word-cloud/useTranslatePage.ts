@@ -12,8 +12,8 @@ import {
 } from "#/features/word-cloud/translateState";
 import {
 	clearRecentTranslatorPhrases,
-	readRecentTranslatorPhrases,
 	type RecentTranslatorPhrase,
+	readRecentTranslatorPhrases,
 	rememberTranslatorPhrase,
 } from "#/features/word-cloud/translatorPhraseHistory";
 import {
@@ -140,8 +140,7 @@ export function useTranslatePage({
 	const requestTranslate = useCallback(
 		(phraseOverride?: string, sourceLanguageOverride?: string) => {
 			const trimmed = (phraseOverride ?? formState.input).trim();
-			const sourceLanguage =
-				sourceLanguageOverride ?? formState.sourceLanguage;
+			const sourceLanguage = sourceLanguageOverride ?? formState.sourceLanguage;
 			if (!trimmed) {
 				setError("Enter some text to translate.");
 				setTranslations(new Map());

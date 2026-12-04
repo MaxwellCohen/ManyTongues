@@ -176,7 +176,9 @@ export function TranslatorInputForm({
 					</div>
 					<ul className="flex flex-wrap gap-2">
 						{recentPhrases.map((entry) => (
-							<li key={`${entry.sourceLanguage}:${entry.phrase}:${entry.savedAt}`}>
+							<li
+								key={`${entry.sourceLanguage}:${entry.phrase}:${entry.savedAt}`}
+							>
 								<button
 									type="button"
 									disabled={loading}

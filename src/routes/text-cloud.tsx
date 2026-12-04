@@ -325,8 +325,8 @@ function WordCloudPage() {
 							/>
 							{hiddenWordCount > 0 ? (
 								<p className="font-mono text-xs text-muted-ink">
-									Showing the {words.length} most frequent of{" "}
-									{matchedWordCount} {frequencyUnitPlural}
+									Showing the {words.length} most frequent of {matchedWordCount}{" "}
+									{frequencyUnitPlural}
 								</p>
 							) : null}
 						</div>

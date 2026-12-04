@@ -6,8 +6,8 @@ import {
 	DEFAULT_MIN_WORD_LENGTH,
 	DEFAULT_TEXT,
 	type SpiralType,
-	type TokenMode,
 	TOKEN_MODE_OPTIONS,
+	type TokenMode,
 } from "#/lib/wordCloudUtils";
 import {
 	getSearchDiffFromDefaults,

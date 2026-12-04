@@ -21,8 +21,7 @@ export default function WordFrequencyList({
 	/** When set, each word becomes a toggle for the custom exclude list. */
 	onToggleExclude?: (word: string) => void;
 }) {
-	const heading =
-		itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1);
+	const heading = itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1);
 
 	if (words.length === 0) {
 		return (
@@ -38,8 +37,8 @@ export default function WordFrequencyList({
 		<div className="max-h-64 overflow-y-auto overscroll-contain pr-1">
 			<table className="w-full border-collapse font-mono text-xs">
 				<caption className="sr-only">
-					{words.length}{" "}
-					{words.length === 1 ? itemLabel : itemLabelPlural} by frequency.
+					{words.length} {words.length === 1 ? itemLabel : itemLabelPlural} by
+					frequency.
 					{onToggleExclude
 						? ` Activate a row to exclude or restore that ${itemLabel} in the cloud.`
 						: ""}

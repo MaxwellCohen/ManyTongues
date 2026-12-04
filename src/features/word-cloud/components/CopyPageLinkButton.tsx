@@ -47,9 +47,7 @@ export default function CopyPageLinkButton({
 			onClick={handleClick}
 			className={NEON_GHOST_BUTTON_CLASS}
 			aria-live="polite"
-			aria-label={
-				copied ? confirmation : "Copy shareable page link"
-			}
+			aria-label={copied ? confirmation : "Copy shareable page link"}
 		>
 			{copied ? confirmation : "Copy link"}
 		</button>

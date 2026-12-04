@@ -23,16 +23,15 @@ export function readRecentTranslatorPhrases(
 		const parsed = JSON.parse(raw) as unknown;
 		if (!Array.isArray(parsed)) return [];
 		return parsed
-			.filter(
-				(entry): entry is RecentTranslatorPhrase =>
-					Boolean(
-						entry &&
-							typeof entry === "object" &&
-							typeof (entry as RecentTranslatorPhrase).phrase === "string" &&
-							typeof (entry as RecentTranslatorPhrase).sourceLanguage ===
-								"string" &&
-							typeof (entry as RecentTranslatorPhrase).savedAt === "number",
-					),
+			.filter((entry): entry is RecentTranslatorPhrase =>
+				Boolean(
+					entry &&
+						typeof entry === "object" &&
+						typeof (entry as RecentTranslatorPhrase).phrase === "string" &&
+						typeof (entry as RecentTranslatorPhrase).sourceLanguage ===
+							"string" &&
+						typeof (entry as RecentTranslatorPhrase).savedAt === "number",
+				),
 			)
 			.map((entry) => ({
 				phrase: entry.phrase.trim(),
