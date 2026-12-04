@@ -161,24 +161,30 @@ function TranslatorPhraseInputPanel({
 function TranslatorLanguagesPanel({
 	translationCount,
 	visibleTranslations,
+	hiddenTranslations,
 	weights,
 	setWeight,
 	onRemoveLanguage,
+	onRestoreLanguage,
 }: {
 	translationCount: number;
 	visibleTranslations: [string, string][];
+	hiddenTranslations: [string, string][];
 	weights: Map<string, number>;
 	setWeight: ReturnType<typeof useTranslatePage>["setWeight"];
 	onRemoveLanguage: (lang: string) => void;
+	onRestoreLanguage: (lang: string) => void;
 }) {
 	return (
 		<NeonCard title="Weights">
 			{translationCount > 0 ? (
 				<TranslationsAccordion
 					visibleTranslations={visibleTranslations}
+					hiddenTranslations={hiddenTranslations}
 					weights={weights}
 					onWeightChange={setWeight}
 					onRemoveLanguage={onRemoveLanguage}
+					onRestoreLanguage={onRestoreLanguage}
 					onBlur={() => {}}
 					defaultOpen
 				/>
@@ -232,11 +238,13 @@ function TranslatorWordCloudContent({
 		updateSearch,
 		requestTranslate,
 		hideLanguage,
+		showLanguage,
 		setWeight,
 		loading,
 		error,
 		translations,
 		visibleTranslations,
+		hiddenTranslations,
 		weights,
 		cloudData,
 		hasWords,
@@ -269,6 +277,15 @@ function TranslatorWordCloudContent({
 			engine: formState.engine,
 		});
 		startTransition(() => hideLanguage(lang));
+	};
+
+	const handleRestoreLanguage = (lang: string) => {
+		posthog.capture("translation_language_restored", {
+			language: lang,
+			remaining_languages: visibleTranslations.length + 1,
+			engine: formState.engine,
+		});
+		startTransition(() => showLanguage(lang));
 	};
 
 	const phrasePrompt = (
@@ -323,9 +340,11 @@ function TranslatorWordCloudContent({
 			<TranslatorLanguagesPanel
 				translationCount={translations.size}
 				visibleTranslations={visibleTranslations}
+				hiddenTranslations={hiddenTranslations}
 				weights={weights}
 				setWeight={setWeight}
 				onRemoveLanguage={handleRemoveLanguage}
+				onRestoreLanguage={handleRestoreLanguage}
 			/>
 			<TranslatorCloudStyleAside
 				experimental={experimental}

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 import { DownloadIcon } from "#/components/icons";
+import CopyPageLinkButton from "#/features/word-cloud/components/CopyPageLinkButton";
 import ReactWordcloud from "#/features/word-cloud/components/cloud-render";
 import {
 	NEON_EXPORT_BUTTON_CLASS,
@@ -51,6 +52,7 @@ export default function WordCloudCanvas({
 	options,
 	downloadName,
 	prompt,
+	emptyMessage = "> Add text or translations to see your word cloud preview.",
 	children,
 }: {
 	words: { text: string; value: number }[];
@@ -63,6 +65,8 @@ export default function WordCloudCanvas({
 	downloadName?: string;
 	/** Optional prompt bar rendered at the top of the cloud screen. */
 	prompt?: React.ReactNode;
+	/** Shown when mounted but the cloud has nothing to draw. */
+	emptyMessage?: string;
 	children?: React.ReactNode;
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -142,7 +146,7 @@ export default function WordCloudCanvas({
 				<div className="relative z-10 px-4 pt-4 sm:px-6 sm:pt-6">{prompt}</div>
 			) : null}
 			<div
-				className="relative m-4 flex h-[340px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
+				className="relative m-3 flex h-[300px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
 				style={{
 					backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(backgroundColor)
 						? backgroundColor
@@ -175,7 +179,7 @@ export default function WordCloudCanvas({
 					</div>
 				) : (
 					<p className="max-w-sm px-6 text-center font-mono text-sm text-muted-ink">
-						&gt; Add text or translations to see your word cloud preview.
+						{emptyMessage}
 					</p>
 				)}
 			</div>
@@ -183,16 +187,19 @@ export default function WordCloudCanvas({
 				wordCount={mounted && hasWords ? words.length : null}
 				engine="classic"
 			>
-				{mounted && hasWords && (
-					<button
-						type="button"
-						onClick={handleDownload}
-						className={NEON_EXPORT_BUTTON_CLASS}
-					>
-						<DownloadIcon className="size-4" />
-						Download PNG
-					</button>
-				)}
+				<div className="flex flex-wrap items-center gap-2">
+					<CopyPageLinkButton />
+					{mounted && hasWords ? (
+						<button
+							type="button"
+							onClick={handleDownload}
+							className={NEON_EXPORT_BUTTON_CLASS}
+						>
+							<DownloadIcon className="size-4" />
+							Download PNG
+						</button>
+					) : null}
+				</div>
 			</NeonHud>
 			{children}
 		</section>

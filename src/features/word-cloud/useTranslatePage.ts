@@ -6,6 +6,7 @@ import {
 	getCloudData,
 	getCloudOptions,
 	getHiddenLanguagesSet,
+	getHiddenTranslations,
 	getVisibleTranslations,
 	parseWeights,
 } from "#/features/word-cloud/translateState";
@@ -163,6 +164,22 @@ export function useTranslatePage({
 		[formState, onSyncToUrl],
 	);
 
+	const showLanguage = useCallback(
+		(lang: string) => {
+			if (!formState.hiddenLanguages.includes(lang)) return;
+			const nextHidden = formState.hiddenLanguages.filter(
+				(hidden) => hidden !== lang,
+			);
+			onSyncToUrl(
+				getTranslatorSearchForUrl({
+					...formState,
+					hiddenLanguages: nextHidden,
+				}),
+			);
+		},
+		[formState, onSyncToUrl],
+	);
+
 	const setWeight = useCallback(
 		(lang: string, value: number) => {
 			const weights = parseWeights(formState.weights);
@@ -188,6 +205,10 @@ export function useTranslatePage({
 	);
 	const visibleTranslations = useMemo(
 		() => getVisibleTranslations(translations, hiddenLanguages),
+		[translations, hiddenLanguages],
+	);
+	const hiddenTranslations = useMemo(
+		() => getHiddenTranslations(translations, hiddenLanguages),
 		[translations, hiddenLanguages],
 	);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the fields used, not the whole search object
@@ -230,11 +251,13 @@ export function useTranslatePage({
 		updateSearch,
 		requestTranslate,
 		hideLanguage,
+		showLanguage,
 		setWeight,
 		loading,
 		error,
 		translations,
 		visibleTranslations,
+		hiddenTranslations,
 		weights,
 		hiddenLanguages,
 		cloudData,

@@ -10,33 +10,173 @@ export const DEFAULT_COLORS = [
 ];
 export const DEFAULT_BG = "#13111C";
 
-/** Common English words excluded when "filter common words" is on. */
+/**
+ * Common English words excluded when "filter common words" is on.
+ * Includes short function words and contractions that tokenize as whole words.
+ */
 export const DEFAULT_STOPWORDS = [
 	"a",
+	"about",
+	"after",
+	"again",
+	"against",
+	"all",
+	"also",
+	"am",
 	"an",
 	"and",
+	"any",
 	"are",
+	"aren't",
 	"as",
 	"at",
 	"be",
+	"because",
+	"been",
+	"before",
+	"being",
+	"between",
+	"both",
+	"but",
 	"by",
+	"can",
+	"can't",
+	"could",
+	"couldn't",
+	"did",
+	"didn't",
+	"do",
+	"does",
+	"doesn't",
+	"doing",
+	"don't",
+	"down",
+	"during",
+	"each",
+	"few",
 	"for",
 	"from",
+	"further",
+	"had",
+	"hadn't",
 	"has",
+	"hasn't",
+	"have",
+	"haven't",
+	"having",
 	"he",
+	"he'd",
+	"he'll",
+	"he's",
+	"her",
+	"here",
+	"hers",
+	"herself",
+	"him",
+	"himself",
+	"his",
+	"how",
+	"i",
+	"i'd",
+	"i'll",
+	"i'm",
+	"i've",
+	"if",
 	"in",
+	"into",
 	"is",
+	"isn't",
 	"it",
+	"it's",
 	"its",
+	"itself",
+	"just",
+	"me",
+	"more",
+	"most",
+	"my",
+	"myself",
+	"no",
+	"nor",
+	"not",
 	"of",
+	"off",
 	"on",
+	"once",
+	"only",
+	"or",
+	"other",
+	"our",
+	"ours",
+	"ourselves",
+	"out",
+	"over",
+	"own",
+	"same",
+	"she",
+	"she'd",
+	"she'll",
+	"she's",
+	"should",
+	"shouldn't",
+	"so",
+	"some",
+	"such",
+	"than",
 	"that",
 	"the",
+	"their",
+	"theirs",
+	"them",
+	"themselves",
+	"then",
+	"there",
+	"these",
+	"they",
+	"they'd",
+	"they'll",
+	"they're",
+	"they've",
+	"this",
+	"those",
+	"through",
 	"to",
+	"too",
+	"under",
+	"until",
+	"up",
+	"very",
 	"was",
+	"wasn't",
+	"we",
+	"we'd",
+	"we'll",
+	"we're",
+	"we've",
 	"were",
+	"weren't",
+	"what",
+	"when",
+	"where",
+	"which",
+	"while",
+	"who",
+	"whom",
+	"why",
 	"will",
 	"with",
+	"won't",
+	"would",
+	"wouldn't",
+	"you",
+	"you'd",
+	"you'll",
+	"you're",
+	"you've",
+	"your",
+	"yours",
+	"yourself",
+	"yourselves",
 ] as const;
 
 export type TokenizeOptions = {
@@ -44,25 +184,78 @@ export type TokenizeOptions = {
 	exclude?: Set<string>;
 };
 
+const CURLY_APOSTROPHE = /[’‘ʼ]/g;
+const DASH_VARIANTS = /[–—―]/g;
+/** Letters, numbers, and punctuation that can sit inside a word. */
+const WORD_SEPARATOR = /[^\p{L}\p{N}'’‘ʼ\-–—―]+/u;
+
+/**
+ * Normalize one word for counting and for exclude-list matching.
+ * Curly apostrophes and dash variants become ASCII forms, and quotes or
+ * hyphens stuck to the edges are removed so "don't" stays one word while
+ * "'hello'" and "James'" still match hello and james.
+ */
+export function normalizeWordToken(raw: string): string {
+	return raw
+		.trim()
+		.toLowerCase()
+		.replace(CURLY_APOSTROPHE, "'")
+		.replace(DASH_VARIANTS, "-")
+		.replace(/^['-]+|['-]+$/g, "");
+}
+
 export function tokenizeAndCount(
 	text: string,
 	options?: TokenizeOptions,
 ): { text: string; value: number }[] {
-	const normalized = text
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}\s]/gu, " ")
-		.trim();
-	if (!normalized) return [];
-	const tokens = normalized.split(/\s+/).filter(Boolean);
 	const exclude = options?.exclude;
 	const counts = new Map<string, number>();
-	for (const token of tokens) {
-		if (exclude?.has(token)) continue;
+	for (const part of text.split(WORD_SEPARATOR)) {
+		const token = normalizeWordToken(part);
+		if (!token || exclude?.has(token)) continue;
 		counts.set(token, (counts.get(token) ?? 0) + 1);
 	}
 	return Array.from(counts.entries())
 		.map(([text, value]) => ({ text, value }))
 		.sort((a, b) => b.value - a.value);
+}
+
+/** Default number of words drawn. Long texts stay readable and layout stays fast. */
+export const DEFAULT_MAX_CLOUD_WORDS = 100;
+export const MIN_CLOUD_WORDS = 1;
+export const MAX_CLOUD_WORDS = 400;
+
+/** Drop one-letter leftovers and similar short tokens when raised above 1. */
+export const DEFAULT_MIN_WORD_LENGTH = 1;
+export const MIN_WORD_LENGTH = 1;
+export const MAX_WORD_LENGTH = 12;
+
+/** Keep words whose text is at least `minLength` characters long. */
+export function filterWordsByMinLength<T extends { text: string }>(
+	words: readonly T[],
+	minLength: number,
+): T[] {
+	const floor = Math.floor(minLength);
+	if (!Number.isFinite(floor) || floor <= 1) {
+		return [...words];
+	}
+	return words.filter((word) => word.text.length >= floor);
+}
+
+/**
+ * Keep the highest-frequency words, up to `maxWords`.
+ * Order is unchanged when nothing is dropped. A longer list is ranked by
+ * `value` (stable for ties) and then sliced.
+ */
+export function limitCloudWords<T extends { value: number }>(
+	words: readonly T[],
+	maxWords: number,
+): T[] {
+	const cap = Math.floor(maxWords);
+	if (!Number.isFinite(cap) || cap < 1 || words.length <= cap) {
+		return [...words];
+	}
+	return [...words].sort((a, b) => b.value - a.value).slice(0, cap);
 }
 
 export const SCALE_OPTIONS = [

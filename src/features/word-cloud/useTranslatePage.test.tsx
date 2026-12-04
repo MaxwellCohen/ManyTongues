@@ -128,4 +128,64 @@ describe("useTranslatePage", () => {
 		);
 		vi.useFakeTimers();
 	});
+
+	it("hides and restores a translation language in the url", async () => {
+		vi.useRealTimers();
+		vi.mocked(getOrTranslatePhrase).mockResolvedValue({
+			ok: true,
+			translations: { fr: "bonjour", es: "hola" },
+		});
+
+		let resolvedSearch = resolveTranslatorSearch({
+			input: "hello",
+			translated: true,
+		});
+		const onSyncToUrl = vi.fn((search) => {
+			resolvedSearch = resolveTranslatorSearch(search);
+		});
+		const { result, rerender } = renderHook(
+			({ resolved, onSync }) =>
+				useTranslatePage({ resolvedSearch: resolved, onSyncToUrl: onSync }),
+			{
+				initialProps: {
+					resolved: resolvedSearch,
+					onSync: onSyncToUrl,
+				},
+			},
+		);
+
+		await waitFor(
+			() => {
+				expect(result.current.translations.size).toBe(2);
+			},
+			{ timeout: 500 },
+		);
+
+		act(() => {
+			result.current.hideLanguage("fr");
+		});
+		rerender({
+			resolved: resolvedSearch,
+			onSync: onSyncToUrl,
+		});
+
+		expect(result.current.visibleTranslations.map(([lang]) => lang)).toEqual([
+			"es",
+		]);
+		expect(result.current.hiddenTranslations).toEqual([["fr", "bonjour"]]);
+
+		act(() => {
+			result.current.showLanguage("fr");
+		});
+		rerender({
+			resolved: resolvedSearch,
+			onSync: onSyncToUrl,
+		});
+
+		expect(result.current.hiddenTranslations).toEqual([]);
+		expect(
+			result.current.visibleTranslations.map(([lang]) => lang).sort(),
+		).toEqual(["es", "fr"]);
+		vi.useFakeTimers();
+	});
 });

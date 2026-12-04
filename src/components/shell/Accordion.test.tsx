@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("#/components/icons", () => ({
@@ -25,7 +25,7 @@ describe("Accordion", () => {
 			</Accordion>,
 		);
 		const details = container.querySelector("details");
-		expect(details?.getAttribute("open")).toBeNull();
+		expect(details?.open).toBe(false);
 	});
 
 	it("is open when defaultOpen is true", () => {
@@ -35,7 +35,24 @@ describe("Accordion", () => {
 			</Accordion>,
 		);
 		const details = container.querySelector("details");
-		expect(details?.hasAttribute("open")).toBe(true);
+		expect(details?.open).toBe(true);
+	});
+
+	it("lets the user toggle open and closed", () => {
+		const { container } = render(
+			<Accordion title="Filters">
+				<p>Content</p>
+			</Accordion>,
+		);
+		const details = container.querySelector("details");
+		const summary = container.querySelector("summary");
+		expect(details?.open).toBe(false);
+
+		fireEvent.click(summary!);
+		expect(details?.open).toBe(true);
+
+		fireEvent.click(summary!);
+		expect(details?.open).toBe(false);
 	});
 
 	it("renders chevron icon", () => {

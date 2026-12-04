@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DownloadIcon } from "#/components/icons";
+import CopyPageLinkButton from "#/features/word-cloud/components/CopyPageLinkButton";
 import {
 	NEON_EXPORT_BUTTON_CLASS,
 	NEON_SCREEN_CLASS,
 	NeonHud,
 } from "#/features/word-cloud/components/neon";
+import {
+	scaleWordCloud2Drawing,
+	wordCloudBitmapSize,
+	wordCloudPixelRatio,
+} from "#/features/word-cloud/wordCloudPixelRatio";
 import { usePostHog } from "#/lib/analytics";
 import { DEFAULT_BG } from "#/lib/wordCloudUtils";
 
@@ -102,9 +108,10 @@ const GLOW_FALLBACK_COLOR = "rgba(255, 255, 255, 0.35)";
 function withGlow(
 	ctx: CanvasRenderingContext2D | null,
 	color: WordCloud2Options["color"],
+	pixelRatio: number,
 ): WordCloud2Options["color"] {
 	if (!ctx) return color;
-	ctx.shadowBlur = GLOW_BLUR;
+	ctx.shadowBlur = GLOW_BLUR * pixelRatio;
 	ctx.shadowOffsetX = 0;
 	ctx.shadowOffsetY = 0;
 	ctx.shadowColor = GLOW_FALLBACK_COLOR;
@@ -121,24 +128,32 @@ function buildWordCloudLibOptions(args: {
 	backgroundColor: string;
 	options: WordCloud2Options;
 	ctx?: CanvasRenderingContext2D | null;
+	pixelRatio?: number;
 }): Record<string, unknown> {
-	const { words, backgroundColor, options, ctx = null } = args;
+	const { words, backgroundColor, options, ctx = null, pixelRatio = 1 } = args;
 	const list = wordsToList(words);
-	const weightFactor = options.weightFactor ?? defaultWeightFactor(words, 72);
+	const drawing = scaleWordCloud2Drawing(
+		{
+			weightFactor: options.weightFactor ?? defaultWeightFactor(words, 72),
+			gridSize: options.gridSize ?? 8,
+			minSize: options.minSize ?? 0,
+		},
+		pixelRatio,
+	);
 
 	return {
 		list,
-		weightFactor,
-		gridSize: options.gridSize ?? 8,
+		weightFactor: drawing.weightFactor,
+		gridSize: drawing.gridSize,
 		backgroundColor: sanitizeWordCloudBackground(backgroundColor),
 		fontFamily: options.fontFamily ?? "system-ui, sans-serif",
 		fontWeight: options.fontWeight ?? "normal",
 		minRotation: options.minRotation ?? -Math.PI / 2,
 		maxRotation: options.maxRotation ?? Math.PI / 2,
 		rotationSteps: options.rotationSteps ?? 0,
-		minSize: options.minSize ?? 0,
+		minSize: drawing.minSize,
 		clearCanvas: true,
-		color: withGlow(ctx, options.color ?? "random-dark"),
+		color: withGlow(ctx, options.color ?? "random-dark", pixelRatio),
 		shape: options.shape ?? "circle",
 		ellipticity: clampWordCloudEllipticity(options.ellipticity),
 		shuffle: options.shuffle ?? true,
@@ -154,6 +169,7 @@ export default function WordCloud2Canvas({
 	options = {},
 	downloadName,
 	prompt,
+	emptyMessage = "> Add text or translations to see your word cloud preview.",
 	children,
 }: {
 	words: { text: string; value: number }[];
@@ -165,13 +181,16 @@ export default function WordCloud2Canvas({
 	downloadName?: string;
 	/** Optional prompt bar rendered at the top of the cloud screen. */
 	prompt?: React.ReactNode;
+	/** Shown when mounted but the cloud has nothing to draw. */
+	emptyMessage?: string;
 	children?: React.ReactNode;
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [WordCloudLib, setWordCloudLib] = useState<
-		((el: HTMLElement, opts: Record<string, unknown>) => void) | null
-	>(null);
+	const [WordCloudLib, setWordCloudLib] = useState<{
+		(el: HTMLElement, opts: Record<string, unknown>): void;
+		stop?: () => void;
+	} | null>(null);
 	const [size, setSize] = useState<[number, number]>([
 		FALLBACK_WIDTH,
 		FALLBACK_HEIGHT,
@@ -181,7 +200,9 @@ export default function WordCloud2Canvas({
 	useEffect(() => {
 		let cancelled = false;
 		import("wordcloud").then((mod) => {
-			if (!cancelled && mod.default) setWordCloudLib(() => mod.default);
+			if (!cancelled && mod.default) {
+				setWordCloudLib(() => mod.default);
+			}
 		});
 		return () => {
 			cancelled = true;
@@ -214,17 +235,24 @@ export default function WordCloud2Canvas({
 		const [w, h] = size;
 		if (w <= 0 || h <= 0) return;
 
+		// Draw into a larger bitmap and let CSS scale it back down. wordcloud2
+		// sizes fonts in canvas pixels, so the gap and font sizes scale with it.
+		// The PNG download reads this same bitmap.
+		const pixelRatio = wordCloudPixelRatio();
+		const bitmap = wordCloudBitmapSize(w, h, pixelRatio);
+
 		let cancelled = false;
 		const draw = () => {
 			if (cancelled) return;
-			canvas.width = w;
-			canvas.height = h;
+			canvas.width = bitmap.width;
+			canvas.height = bitmap.height;
 			WordCloudLib(
 				canvas,
 				buildWordCloudLibOptions({
 					words,
 					backgroundColor,
 					options,
+					pixelRatio,
 					ctx: canvas.getContext("2d"),
 				}),
 			);
@@ -241,6 +269,7 @@ export default function WordCloud2Canvas({
 		}
 		return () => {
 			cancelled = true;
+			WordCloudLib.stop?.();
 		};
 	}, [WordCloudLib, words, hasWords, size, backgroundColor, options]);
 
@@ -280,7 +309,7 @@ export default function WordCloud2Canvas({
 				ref={containerRef}
 				role="img"
 				aria-label={accessibilitySummary}
-				className="relative m-4 flex h-[340px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
+				className="relative m-3 flex h-[300px] items-center justify-center overflow-hidden rounded-card sm:m-6 sm:h-[440px] lg:h-[520px]"
 				style={{
 					backgroundColor: sanitizeWordCloudBackground(backgroundColor),
 				}}
@@ -297,17 +326,11 @@ export default function WordCloud2Canvas({
 								<li key={`${i}-${w.text}`}>{w.text}</li>
 							))}
 						</ul>
-						<canvas
-							ref={canvasRef}
-							width={size[0]}
-							height={size[1]}
-							className="h-full w-full"
-							aria-hidden
-						/>
+						<canvas ref={canvasRef} className="h-full w-full" aria-hidden />
 					</>
 				) : (
 					<p className="max-w-sm px-6 text-center font-mono text-sm text-muted-ink">
-						&gt; Add text or translations to see your word cloud preview.
+						{emptyMessage}
 					</p>
 				)}
 			</div>
@@ -315,16 +338,19 @@ export default function WordCloud2Canvas({
 				wordCount={mounted && hasWords ? words.length : null}
 				engine="experimental"
 			>
-				{mounted && hasWords && (
-					<button
-						type="button"
-						onClick={handleDownload}
-						className={NEON_EXPORT_BUTTON_CLASS}
-					>
-						<DownloadIcon className="size-4" />
-						Download PNG
-					</button>
-				)}
+				<div className="flex flex-wrap items-center gap-2">
+					<CopyPageLinkButton />
+					{mounted && hasWords ? (
+						<button
+							type="button"
+							onClick={handleDownload}
+							className={NEON_EXPORT_BUTTON_CLASS}
+						>
+							<DownloadIcon className="size-4" />
+							Download PNG
+						</button>
+					) : null}
+				</div>
 			</NeonHud>
 			{children}
 		</section>

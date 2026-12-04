@@ -5,6 +5,7 @@ export {
 	getCloudData,
 	getCloudOptions,
 	getHiddenLanguagesSet,
+	getHiddenTranslations,
 	getVisibleTranslations,
 	hashWordForColor,
 } from "#/features/word-cloud/translatorCloudData";

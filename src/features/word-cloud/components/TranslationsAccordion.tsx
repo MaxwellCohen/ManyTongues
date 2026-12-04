@@ -94,9 +94,11 @@ function TranslationRow({
 
 type TranslationsAccordionProps = {
 	visibleTranslations: [string, string][];
+	hiddenTranslations?: [string, string][];
 	weights: Map<string, number>;
 	onWeightChange: (lang: string, value: number) => void;
 	onRemoveLanguage: (lang: string) => void;
+	onRestoreLanguage?: (lang: string) => void;
 	onBlur: () => void;
 	/** Open by default when there are translations (e.g. after first translate). */
 	defaultOpen?: boolean;
@@ -104,9 +106,11 @@ type TranslationsAccordionProps = {
 
 export default function TranslationsAccordion({
 	visibleTranslations,
+	hiddenTranslations = [],
 	weights,
 	onWeightChange,
 	onRemoveLanguage,
+	onRestoreLanguage,
 	onBlur,
 	defaultOpen = false,
 }: TranslationsAccordionProps) {
@@ -115,20 +119,58 @@ export default function TranslationsAccordion({
 			<p className="mb-2 font-mono text-xs text-muted-ink">
 				{"// drag a bar to resize a translation, or remove it from the cloud."}
 			</p>
-			<ul>
-				{visibleTranslations.map(([lang, text], index) => (
-					<TranslationRow
-						key={lang}
-						lang={lang}
-						tintIndex={index}
-						text={text}
-						weight={weights.get(lang) ?? DEFAULT_WEIGHT}
-						onWeightChange={onWeightChange}
-						onRemoveLanguage={onRemoveLanguage}
-						onBlur={onBlur}
-					/>
-				))}
-			</ul>
+			{visibleTranslations.length > 0 ? (
+				<ul>
+					{visibleTranslations.map(([lang, text], index) => (
+						<TranslationRow
+							key={lang}
+							lang={lang}
+							tintIndex={index}
+							text={text}
+							weight={weights.get(lang) ?? DEFAULT_WEIGHT}
+							onWeightChange={onWeightChange}
+							onRemoveLanguage={onRemoveLanguage}
+							onBlur={onBlur}
+						/>
+					))}
+				</ul>
+			) : (
+				<p className="mb-2 font-mono text-xs text-muted-ink">
+					No languages in the cloud right now.
+				</p>
+			)}
+			{hiddenTranslations.length > 0 && onRestoreLanguage ? (
+				<div className="mt-4 border-t border-dashed border-tint/[0.08] pt-3">
+					<p className="mb-2 font-mono text-xs text-muted-ink">
+						{"// removed languages"}
+					</p>
+					<ul>
+						{hiddenTranslations.map(([lang, text]) => (
+							<li
+								key={lang}
+								className="flex items-center gap-2 border-b border-dashed border-tint/[0.08] py-2 font-mono text-[13px] last:border-b-0"
+							>
+								<span className="shrink-0 rounded-md border border-tint/12 bg-tint/[0.06] px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-muted-ink uppercase">
+									{lang}
+								</span>
+								<span
+									className="min-w-0 flex-1 truncate text-sea-ink-soft"
+									title={text}
+								>
+									{text}
+								</span>
+								<button
+									type="button"
+									onClick={() => onRestoreLanguage(lang)}
+									className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-neon-cyan transition-colors hover:bg-neon-cyan/10 focus-visible:outline-2 focus-visible:outline-neon-cyan"
+								>
+									Restore
+								</button>
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
 		</Accordion>
 	);
 }

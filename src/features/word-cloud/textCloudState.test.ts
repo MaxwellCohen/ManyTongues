@@ -40,6 +40,22 @@ describe("getGeneratorSearchForUrl", () => {
 		expect(getGeneratorSearchForUrl(DEFAULT_GENERATOR_SEARCH)).toEqual({});
 	});
 
+	it("includes a non-default word cap", () => {
+		const state = { ...DEFAULT_GENERATOR_SEARCH, maxWords: 40 };
+		expect(getGeneratorSearchForUrl(state)).toEqual({ maxWords: 40 });
+	});
+
+	it("resolves the default word cap when the url omits it", () => {
+		expect(resolveGeneratorSearch({}).maxWords).toBe(
+			DEFAULT_GENERATOR_SEARCH.maxWords,
+		);
+	});
+
+	it("includes a non-default minimum word length", () => {
+		const state = { ...DEFAULT_GENERATOR_SEARCH, minWordLength: 3 };
+		expect(getGeneratorSearchForUrl(state)).toEqual({ minWordLength: 3 });
+	});
+
 	it("includes classic engine in URL diff", () => {
 		const state = { ...DEFAULT_GENERATOR_SEARCH, engine: "classic" as const };
 		expect(getGeneratorSearchForUrl(state)).toEqual({ engine: "classic" });
