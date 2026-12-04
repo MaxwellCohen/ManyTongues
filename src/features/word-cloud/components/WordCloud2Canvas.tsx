@@ -6,6 +6,7 @@ import {
 	NEON_SCREEN_CLASS,
 	NeonHud,
 } from "#/features/word-cloud/components/neon";
+import { toWordCloudFileSlug } from "#/features/word-cloud/wordCloudExport";
 import {
 	scaleWordCloud2Drawing,
 	wordCloudBitmapSize,
@@ -70,18 +71,6 @@ function defaultWeightFactor(
 	if (!words.length) return 1;
 	const maxVal = Math.max(...words.map((w) => w.value), 1);
 	return maxFontSize / maxVal;
-}
-
-/** Slugify a string for use in a download filename. */
-function toFileSlug(input: string): string {
-	return (
-		input
-			.trim()
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-|-$/g, "")
-			.slice(0, 40) || "word-cloud"
-	);
 }
 
 const HEX6_BG = /^#[0-9A-Fa-f]{6}$/;
@@ -291,7 +280,7 @@ export default function WordCloud2Canvas({
 		const dataUrl = canvas.toDataURL("image/png");
 		const a = document.createElement("a");
 		a.href = dataUrl;
-		a.download = `${downloadName ? toFileSlug(downloadName) : "word-cloud"}.png`;
+		a.download = `${downloadName ? toWordCloudFileSlug(downloadName) : "word-cloud"}.png`;
 		a.click();
 		posthog?.capture("word_cloud_downloaded", {
 			word_count: words.length,
