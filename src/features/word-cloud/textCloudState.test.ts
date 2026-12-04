@@ -51,6 +51,11 @@ describe("getGeneratorSearchForUrl", () => {
 		);
 	});
 
+	it("includes a non-default minimum word length", () => {
+		const state = { ...DEFAULT_GENERATOR_SEARCH, minWordLength: 3 };
+		expect(getGeneratorSearchForUrl(state)).toEqual({ minWordLength: 3 });
+	});
+
 	it("includes classic engine in URL diff", () => {
 		const state = { ...DEFAULT_GENERATOR_SEARCH, engine: "classic" as const };
 		expect(getGeneratorSearchForUrl(state)).toEqual({ engine: "classic" });

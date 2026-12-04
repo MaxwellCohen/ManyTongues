@@ -225,6 +225,23 @@ export const DEFAULT_MAX_CLOUD_WORDS = 100;
 export const MIN_CLOUD_WORDS = 1;
 export const MAX_CLOUD_WORDS = 400;
 
+/** Drop one-letter leftovers and similar short tokens when raised above 1. */
+export const DEFAULT_MIN_WORD_LENGTH = 1;
+export const MIN_WORD_LENGTH = 1;
+export const MAX_WORD_LENGTH = 12;
+
+/** Keep words whose text is at least `minLength` characters long. */
+export function filterWordsByMinLength<T extends { text: string }>(
+	words: readonly T[],
+	minLength: number,
+): T[] {
+	const floor = Math.floor(minLength);
+	if (!Number.isFinite(floor) || floor <= 1) {
+		return [...words];
+	}
+	return words.filter((word) => word.text.length >= floor);
+}
+
 /**
  * Keep the highest-frequency words, up to `maxWords`.
  * Order is unchanged when nothing is dropped. A longer list is ranked by

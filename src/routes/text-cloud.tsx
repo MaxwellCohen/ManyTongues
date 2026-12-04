@@ -18,6 +18,7 @@ import WordCloudCanvas from "#/features/word-cloud/components/WordCloudCanvas";
 import WordCloudEngineSwitch from "#/features/word-cloud/components/WordCloudEngineSwitch";
 import WordCloudOptions from "#/features/word-cloud/components/WordCloudOptions";
 import WordCloudPageLayout from "#/features/word-cloud/components/WordCloudPageLayout";
+import WordFrequencyList from "#/features/word-cloud/components/WordFrequencyList";
 import {
 	booleanSearchParam,
 	csvSearchParam,
@@ -43,9 +44,12 @@ import { isExperimentalEngine } from "#/features/word-cloud/wordCloudEngine";
 import { usePostHog } from "#/lib/analytics";
 import {
 	DEFAULT_STOPWORDS,
+	filterWordsByMinLength,
 	limitCloudWords,
 	MAX_CLOUD_WORDS,
+	MAX_WORD_LENGTH,
 	MIN_CLOUD_WORDS,
+	MIN_WORD_LENGTH,
 	normalizeWordToken,
 	tokenizeAndCount,
 } from "#/lib/wordCloudUtils";
@@ -60,6 +64,12 @@ const generatorSearchSchema = z.object({
 		.int()
 		.min(MIN_CLOUD_WORDS)
 		.max(MAX_CLOUD_WORDS)
+		.optional(),
+	minWordLength: z.coerce
+		.number()
+		.int()
+		.min(MIN_WORD_LENGTH)
+		.max(MAX_WORD_LENGTH)
 		.optional(),
 	minFontSize: z.coerce.number().int().min(1).max(200).optional(),
 	maxFontSize: z.coerce.number().int().min(1).max(200).optional(),
@@ -163,10 +173,13 @@ function WordCloudPage() {
 
 	const countedWords = useMemo(
 		() =>
-			tokenizeAndCount(resolvedSearch.input, {
-				exclude: excludeSet,
-			}),
-		[resolvedSearch.input, excludeSet],
+			filterWordsByMinLength(
+				tokenizeAndCount(resolvedSearch.input, {
+					exclude: excludeSet,
+				}),
+				resolvedSearch.minWordLength,
+			),
+		[resolvedSearch.input, excludeSet, resolvedSearch.minWordLength],
 	);
 	const words = useMemo(
 		() => limitCloudWords(countedWords, resolvedSearch.maxWords),
@@ -326,6 +339,16 @@ function WordCloudPage() {
 								onChange={(maxWords) => updateSearch({ maxWords })}
 								onBlur={(maxWords) => updateSearch({ maxWords })}
 							/>
+							<WordCloudOptionNumberField
+								label="Minimum word length"
+								value={resolvedSearch.minWordLength}
+								defaultValue={resolvedSearch.minWordLength}
+								min={MIN_WORD_LENGTH}
+								max={MAX_WORD_LENGTH}
+								step={1}
+								onChange={(minWordLength) => updateSearch({ minWordLength })}
+								onBlur={(minWordLength) => updateSearch({ minWordLength })}
+							/>
 							<label className="block">
 								<span className="mb-1.5 block font-mono text-xs font-medium text-sea-ink-soft">
 									Also exclude (comma-separated)
@@ -347,6 +370,15 @@ function WordCloudPage() {
 									}}
 								/>
 							</label>
+						</div>
+					</Accordion>
+
+					<Accordion title="Word frequencies" defaultOpen={false}>
+						<div className="pt-1">
+							<p className="mb-2 font-mono text-xs text-muted-ink">
+								{"// counts for the words currently drawn in the cloud."}
+							</p>
+							<WordFrequencyList words={words} />
 						</div>
 					</Accordion>
 				</div>

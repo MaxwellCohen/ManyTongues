@@ -4,9 +4,11 @@ import {
 	DEFAULT_COLORS,
 	DEFAULT_FONT_FAMILY,
 	DEFAULT_MAX_CLOUD_WORDS,
+	DEFAULT_MIN_WORD_LENGTH,
 	DEFAULT_STOPWORDS,
 	DEFAULT_TEXT,
 	FONT_FAMILY_OPTIONS,
+	filterWordsByMinLength,
 	limitCloudWords,
 	normalizeWordToken,
 	SCALE_OPTIONS,
@@ -117,6 +119,32 @@ describe("normalizeWordToken", () => {
 	it("returns an empty string for punctuation-only input", () => {
 		expect(normalizeWordToken("---")).toBe("");
 		expect(normalizeWordToken("''")).toBe("");
+	});
+});
+
+describe("filterWordsByMinLength", () => {
+	const words = [
+		{ text: "a", value: 4 },
+		{ text: "to", value: 3 },
+		{ text: "cloud", value: 2 },
+	];
+
+	it("keeps every word when the floor is 1 or invalid", () => {
+		expect(filterWordsByMinLength(words, 1)).toEqual(words);
+		expect(filterWordsByMinLength(words, DEFAULT_MIN_WORD_LENGTH)).toEqual(
+			words,
+		);
+		expect(filterWordsByMinLength(words, Number.NaN)).toEqual(words);
+	});
+
+	it("drops tokens shorter than the floor", () => {
+		expect(filterWordsByMinLength(words, 2)).toEqual([
+			{ text: "to", value: 3 },
+			{ text: "cloud", value: 2 },
+		]);
+		expect(filterWordsByMinLength(words, 3)).toEqual([
+			{ text: "cloud", value: 2 },
+		]);
 	});
 });
 
