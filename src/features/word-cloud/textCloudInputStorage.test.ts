@@ -1,0 +1,123 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+	clearStoredTextCloudInput,
+	getTextCloudSearchForUrl,
+	readStoredTextCloudInput,
+	resolveTextCloudPageSearch,
+	shouldStoreTextCloudInputLocally,
+	TEXT_CLOUD_INPUT_STORAGE_KEY,
+	TEXT_CLOUD_URL_INPUT_MAX_CHARS,
+	writeStoredTextCloudInput,
+} from "./textCloudInputStorage";
+import { DEFAULT_GENERATOR_SEARCH } from "./textCloudState";
+
+function memoryStorage(initial: Record<string, string> = {}) {
+	const data = { ...initial };
+	return {
+		getItem: (key: string) => (key in data ? data[key] : null),
+		setItem: (key: string, value: string) => {
+			data[key] = value;
+		},
+		removeItem: (key: string) => {
+			delete data[key];
+		},
+		data,
+	};
+}
+
+describe("shouldStoreTextCloudInputLocally", () => {
+	it("keeps short drafts in the url", () => {
+		expect(shouldStoreTextCloudInputLocally("hello cloud")).toBe(false);
+		expect(
+			shouldStoreTextCloudInputLocally(
+				"a".repeat(TEXT_CLOUD_URL_INPUT_MAX_CHARS),
+			),
+		).toBe(false);
+	});
+
+	it("parks longer drafts on device", () => {
+		expect(
+			shouldStoreTextCloudInputLocally(
+				"a".repeat(TEXT_CLOUD_URL_INPUT_MAX_CHARS + 1),
+			),
+		).toBe(true);
+	});
+});
+
+describe("text cloud input storage", () => {
+	it("reads and clears session values", () => {
+		const storage = memoryStorage({
+			[TEXT_CLOUD_INPUT_STORAGE_KEY]: "stored article",
+		});
+		expect(readStoredTextCloudInput(storage)).toBe("stored article");
+		clearStoredTextCloudInput(storage);
+		expect(readStoredTextCloudInput(storage)).toBeNull();
+	});
+
+	it("swallows storage write failures", () => {
+		const storage = {
+			setItem: () => {
+				throw new Error("quota");
+			},
+			removeItem: () => {
+				throw new Error("denied");
+			},
+			getItem: () => {
+				throw new Error("denied");
+			},
+		};
+		expect(() => writeStoredTextCloudInput("x", storage)).not.toThrow();
+		expect(() => clearStoredTextCloudInput(storage)).not.toThrow();
+		expect(readStoredTextCloudInput(storage)).toBeNull();
+	});
+});
+
+describe("resolveTextCloudPageSearch", () => {
+	it("prefers an explicit url input over session storage", () => {
+		const storage = memoryStorage({
+			[TEXT_CLOUD_INPUT_STORAGE_KEY]: "local draft",
+		});
+		const resolved = resolveTextCloudPageSearch(
+			{ input: "shared phrase" },
+			storage,
+		);
+		expect(resolved.input).toBe("shared phrase");
+	});
+
+	it("restores session storage when the url omits input", () => {
+		const storage = memoryStorage({
+			[TEXT_CLOUD_INPUT_STORAGE_KEY]: "local draft",
+		});
+		const resolved = resolveTextCloudPageSearch({}, storage);
+		expect(resolved.input).toBe("local draft");
+	});
+
+	it("falls back to defaults when neither url nor storage has input", () => {
+		const resolved = resolveTextCloudPageSearch({}, memoryStorage());
+		expect(resolved.input).toBe(DEFAULT_GENERATOR_SEARCH.input);
+	});
+});
+
+describe("getTextCloudSearchForUrl", () => {
+	it("writes long input to storage and omits it from the url diff", () => {
+		const storage = memoryStorage();
+		const long = "L".repeat(TEXT_CLOUD_URL_INPUT_MAX_CHARS + 20);
+		const state = { ...DEFAULT_GENERATOR_SEARCH, input: long, maxWords: 40 };
+		const diff = getTextCloudSearchForUrl(state, storage);
+
+		expect(diff.input).toBeUndefined();
+		expect(diff.maxWords).toBe(40);
+		expect(storage.data[TEXT_CLOUD_INPUT_STORAGE_KEY]).toBe(long);
+	});
+
+	it("puts short input back in the url and clears storage", () => {
+		const storage = memoryStorage({
+			[TEXT_CLOUD_INPUT_STORAGE_KEY]: "old long draft",
+		});
+		const state = { ...DEFAULT_GENERATOR_SEARCH, input: "short note" };
+		const diff = getTextCloudSearchForUrl(state, storage);
+
+		expect(diff.input).toBe("short note");
+		expect(storage.data[TEXT_CLOUD_INPUT_STORAGE_KEY]).toBeUndefined();
+	});
+});

@@ -23,13 +23,16 @@ import {
 	csvSearchParam,
 } from "#/features/word-cloud/searchParams";
 import {
+	getTextCloudSearchForUrl,
+	isTextCloudInputLocalOnly,
+	resolveTextCloudPageSearch,
+} from "#/features/word-cloud/textCloudInputStorage";
+import {
 	DEFAULT_GENERATOR_SEARCH,
 	type FullGeneratorSearch,
 	generatorScaleOptions,
 	generatorSpiralOptions,
 	getGeneratorPalette,
-	getGeneratorSearchForUrl,
-	resolveGeneratorSearch,
 	translatorCloud2FontWeightOptions,
 	translatorCloud2ShapeOptions,
 	wordCloudEngineOptions,
@@ -142,15 +145,16 @@ function WordCloudPage() {
 	const navigate = useNavigate({ from: "/text-cloud" });
 	const searchFromUrl = Route.useSearch();
 	const resolvedSearch = useMemo(
-		() => resolveGeneratorSearch(searchFromUrl),
+		() => resolveTextCloudPageSearch(searchFromUrl),
 		[searchFromUrl],
 	);
+	const inputStoredLocally = isTextCloudInputLocalOnly(resolvedSearch.input);
 
 	const updateSearch = (updates: Partial<FullGeneratorSearch>) => {
 		const next = { ...resolvedSearch, ...updates };
 		navigate({
 			to: "/text-cloud",
-			search: getGeneratorSearchForUrl(next),
+			search: getTextCloudSearchForUrl(next),
 			// Live typing must replace the current history entry, not push one per keystroke.
 			replace: true,
 			resetScroll: false,
@@ -323,6 +327,15 @@ function WordCloudPage() {
 							});
 						}}
 					/>
+					{inputStoredLocally ? (
+						<p
+							role="status"
+							className="rounded-xl border border-dashed border-tint/12 px-3 py-2 font-mono text-xs leading-relaxed text-muted-ink"
+						>
+							Source text stays on this device for now — it is longer than a
+							shareable link can hold. Shorter text is still saved in the URL.
+						</p>
+					) : null}
 
 					<Accordion title="Word filters" defaultOpen={false}>
 						<div className="space-y-4 pt-1">
