@@ -86,11 +86,13 @@ describe("tokenizeAndCount", () => {
 		]);
 	});
 
-	it("folds curly apostrophes and en dashes into the same tokens", () => {
-		const result = tokenizeAndCount("Don’t Don’t well–known well-known");
+	it("folds curly apostrophes and dash variants into the same tokens", () => {
+		const result = tokenizeAndCount(
+			"Don’t Don’t well–known well—known well-known",
+		);
 		expect(result).toEqual([
+			{ text: "well-known", value: 3 },
 			{ text: "don't", value: 2 },
-			{ text: "well-known", value: 2 },
 		]);
 	});
 

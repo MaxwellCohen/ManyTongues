@@ -5,6 +5,7 @@ import {
 	NEON_CARD_HEADING_CLASS,
 	NeonCard,
 } from "#/features/word-cloud/components/neon";
+import { FLUSH_PENDING_SEARCH_EVENT } from "#/features/word-cloud/flushPendingSearch";
 
 /** Pause before writing the draft into the shareable URL and the cloud. */
 export const SOURCE_TEXT_DEBOUNCE_MS = 300;
@@ -19,16 +20,51 @@ export default function SourceTextPanel({
 	onBlur?: (value: string) => void;
 }) {
 	const [draft, setDraft] = useState(value);
+	const draftRef = useRef(value);
 	const lastEmittedRef = useRef(value);
 	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const onValueChangeRef = useRef(onValueChange);
 	const onBlurRef = useRef(onBlur);
 	onValueChangeRef.current = onValueChange;
 	onBlurRef.current = onBlur;
+	draftRef.current = draft;
+
+	const emitRef = useRef((next: string) => {
+		if (timeoutRef.current) {
+			clearTimeout(timeoutRef.current);
+			timeoutRef.current = null;
+		}
+		if (next === lastEmittedRef.current) return;
+		lastEmittedRef.current = next;
+		onValueChangeRef.current(next);
+	});
+
+	const scheduleEmit = (next: string) => {
+		if (timeoutRef.current) clearTimeout(timeoutRef.current);
+		timeoutRef.current = setTimeout(() => {
+			timeoutRef.current = null;
+			emitRef.current(next);
+		}, SOURCE_TEXT_DEBOUNCE_MS);
+	};
 
 	useEffect(() => {
+		const flush = () => {
+			emitRef.current(draftRef.current);
+		};
+		window.addEventListener(FLUSH_PENDING_SEARCH_EVENT, flush);
 		return () => {
-			if (timeoutRef.current) clearTimeout(timeoutRef.current);
+			window.removeEventListener(FLUSH_PENDING_SEARCH_EVENT, flush);
+			// Commit any pending keystrokes before the field unmounts so navigation
+			// and copy-link do not lose the last few hundred milliseconds of typing.
+			if (timeoutRef.current) {
+				clearTimeout(timeoutRef.current);
+				timeoutRef.current = null;
+			}
+			const pending = draftRef.current;
+			if (pending !== lastEmittedRef.current) {
+				lastEmittedRef.current = pending;
+				onValueChangeRef.current(pending);
+			}
 		};
 	}, []);
 
@@ -39,26 +75,9 @@ export default function SourceTextPanel({
 			timeoutRef.current = null;
 		}
 		lastEmittedRef.current = value;
+		draftRef.current = value;
 		setDraft(value);
 	}, [value]);
-
-	const emit = (next: string) => {
-		if (timeoutRef.current) {
-			clearTimeout(timeoutRef.current);
-			timeoutRef.current = null;
-		}
-		if (next === lastEmittedRef.current) return;
-		lastEmittedRef.current = next;
-		onValueChangeRef.current(next);
-	};
-
-	const scheduleEmit = (next: string) => {
-		if (timeoutRef.current) clearTimeout(timeoutRef.current);
-		timeoutRef.current = setTimeout(() => {
-			timeoutRef.current = null;
-			emit(next);
-		}, SOURCE_TEXT_DEBOUNCE_MS);
-	};
 
 	return (
 		<NeonCard>
@@ -75,11 +94,12 @@ export default function SourceTextPanel({
 							value={draft}
 							onChange={(event) => {
 								const next = event.target.value;
+								draftRef.current = next;
 								setDraft(next);
 								scheduleEmit(next);
 							}}
 							onBlur={(event) => {
-								emit(event.target.value);
+								emitRef.current(event.target.value);
 								onBlurRef.current?.(event.target.value);
 							}}
 							placeholder="Paste text, notes, a transcript, or lyrics..."

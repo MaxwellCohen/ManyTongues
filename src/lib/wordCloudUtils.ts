@@ -185,13 +185,13 @@ export type TokenizeOptions = {
 };
 
 const CURLY_APOSTROPHE = /[’‘ʼ]/g;
-const EN_DASH = /–/g;
+const DASH_VARIANTS = /[–—―]/g;
 /** Letters, numbers, and punctuation that can sit inside a word. */
-const WORD_SEPARATOR = /[^\p{L}\p{N}'’‘ʼ\-–]+/u;
+const WORD_SEPARATOR = /[^\p{L}\p{N}'’‘ʼ\-–—―]+/u;
 
 /**
  * Normalize one word for counting and for exclude-list matching.
- * Curly apostrophes and en dashes become the ASCII forms, and quotes or
+ * Curly apostrophes and dash variants become ASCII forms, and quotes or
  * hyphens stuck to the edges are removed so "don't" stays one word while
  * "'hello'" and "James'" still match hello and james.
  */
@@ -200,7 +200,7 @@ export function normalizeWordToken(raw: string): string {
 		.trim()
 		.toLowerCase()
 		.replace(CURLY_APOSTROPHE, "'")
-		.replace(EN_DASH, "-")
+		.replace(DASH_VARIANTS, "-")
 		.replace(/^['-]+|['-]+$/g, "");
 }
 

@@ -1,5 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPendingSearch } from "#/features/word-cloud/flushPendingSearch";
 import SourceTextPanel, { SOURCE_TEXT_DEBOUNCE_MS } from "./SourceTextPanel";
 
 describe("SourceTextPanel", () => {
@@ -81,5 +82,35 @@ describe("SourceTextPanel", () => {
 
 		expect(textarea!.value).toBe("shared phrase");
 		expect(onValueChange).not.toHaveBeenCalled();
+	});
+
+	it("flushes a pending draft when asked before copy-link", () => {
+		const onValueChange = vi.fn();
+		const { container } = render(
+			<SourceTextPanel value="start" onValueChange={onValueChange} />,
+		);
+		const textarea = container.querySelector("textarea");
+
+		fireEvent.change(textarea!, { target: { value: "almost shared" } });
+		expect(onValueChange).not.toHaveBeenCalled();
+
+		act(() => {
+			flushPendingSearch();
+		});
+
+		expect(onValueChange).toHaveBeenCalledWith("almost shared");
+	});
+
+	it("flushes a pending draft on unmount", () => {
+		const onValueChange = vi.fn();
+		const { container, unmount } = render(
+			<SourceTextPanel value="start" onValueChange={onValueChange} />,
+		);
+		const textarea = container.querySelector("textarea");
+
+		fireEvent.change(textarea!, { target: { value: "leaving soon" } });
+		unmount();
+
+		expect(onValueChange).toHaveBeenCalledWith("leaving soon");
 	});
 });

@@ -319,13 +319,7 @@ export default function WordCloud2Canvas({
 								<li key={`${i}-${w.text}`}>{w.text}</li>
 							))}
 						</ul>
-						<canvas
-							ref={canvasRef}
-							width={size[0]}
-							height={size[1]}
-							className="h-full w-full"
-							aria-hidden
-						/>
+						<canvas ref={canvasRef} className="h-full w-full" aria-hidden />
 					</>
 				) : (
 					<p className="max-w-sm px-6 text-center font-mono text-sm text-muted-ink">

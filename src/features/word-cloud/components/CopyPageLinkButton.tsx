@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NEON_GHOST_BUTTON_CLASS } from "#/features/word-cloud/components/neon";
+import { flushPendingSearch } from "#/features/word-cloud/flushPendingSearch";
 import { copyTextToClipboard } from "#/lib/copyText";
 
 const COPIED_RESET_MS = 2000;
@@ -20,6 +21,9 @@ export default function CopyPageLinkButton({
 	}, []);
 
 	const handleClick = async () => {
+		// Debounced fields (source text) sync into the URL before we read it.
+		flushPendingSearch();
+		await Promise.resolve();
 		const ok = await copyTextToClipboard(getUrl());
 		if (!ok) return;
 		setCopied(true);
@@ -36,6 +40,7 @@ export default function CopyPageLinkButton({
 			onClick={handleClick}
 			className={NEON_GHOST_BUTTON_CLASS}
 			aria-live="polite"
+			aria-label={copied ? "Shareable link copied" : "Copy shareable page link"}
 		>
 			{copied ? "Link copied" : "Copy link"}
 		</button>

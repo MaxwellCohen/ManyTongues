@@ -5,6 +5,11 @@ vi.mock("#/lib/copyText", () => ({
 	copyTextToClipboard: vi.fn(),
 }));
 
+vi.mock("#/features/word-cloud/flushPendingSearch", () => ({
+	flushPendingSearch: vi.fn(),
+}));
+
+import { flushPendingSearch } from "#/features/word-cloud/flushPendingSearch";
 import { copyTextToClipboard } from "#/lib/copyText";
 import CopyPageLinkButton from "./CopyPageLinkButton";
 
@@ -30,10 +35,12 @@ describe("CopyPageLinkButton", () => {
 			fireEvent.click(button!);
 		});
 
+		expect(flushPendingSearch).toHaveBeenCalled();
 		expect(copyTextToClipboard).toHaveBeenCalledWith(
 			"https://example.com/text-cloud",
 		);
 		expect(button?.textContent).toContain("Link copied");
+		expect(button?.getAttribute("aria-label")).toContain("copied");
 
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(2000);
