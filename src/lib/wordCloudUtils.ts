@@ -44,20 +44,35 @@ export type TokenizeOptions = {
 	exclude?: Set<string>;
 };
 
+const CURLY_APOSTROPHE = /[’‘ʼ]/g;
+const EN_DASH = /–/g;
+/** Letters, numbers, and punctuation that can sit inside a word. */
+const WORD_SEPARATOR = /[^\p{L}\p{N}'’‘ʼ\-–]+/u;
+
+/**
+ * Normalize one word for counting and for exclude-list matching.
+ * Curly apostrophes and en dashes become the ASCII forms, and quotes or
+ * hyphens stuck to the edges are removed so "don't" stays one word while
+ * "'hello'" and "James'" still match hello and james.
+ */
+export function normalizeWordToken(raw: string): string {
+	return raw
+		.trim()
+		.toLowerCase()
+		.replace(CURLY_APOSTROPHE, "'")
+		.replace(EN_DASH, "-")
+		.replace(/^['-]+|['-]+$/g, "");
+}
+
 export function tokenizeAndCount(
 	text: string,
 	options?: TokenizeOptions,
 ): { text: string; value: number }[] {
-	const normalized = text
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}\s]/gu, " ")
-		.trim();
-	if (!normalized) return [];
-	const tokens = normalized.split(/\s+/).filter(Boolean);
 	const exclude = options?.exclude;
 	const counts = new Map<string, number>();
-	for (const token of tokens) {
-		if (exclude?.has(token)) continue;
+	for (const part of text.split(WORD_SEPARATOR)) {
+		const token = normalizeWordToken(part);
+		if (!token || exclude?.has(token)) continue;
 		counts.set(token, (counts.get(token) ?? 0) + 1);
 	}
 	return Array.from(counts.entries())

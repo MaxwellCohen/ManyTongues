@@ -6,6 +6,7 @@ import {
 	DEFAULT_STOPWORDS,
 	DEFAULT_TEXT,
 	FONT_FAMILY_OPTIONS,
+	normalizeWordToken,
 	SCALE_OPTIONS,
 	tokenizeAndCount,
 } from "./wordCloudUtils";
@@ -65,6 +66,55 @@ describe("tokenizeAndCount", () => {
 			exclude: new Set(["the"]),
 		});
 		expect(result).toEqual([{ text: "cat", value: 1 }]);
+	});
+
+	it("keeps contractions and hyphenated words intact", () => {
+		const result = tokenizeAndCount(
+			"Don't stop COVID-19 well-known it's o'clock",
+		);
+		expect(result.map((word) => word.text)).toEqual([
+			"don't",
+			"stop",
+			"covid-19",
+			"well-known",
+			"it's",
+			"o'clock",
+		]);
+	});
+
+	it("folds curly apostrophes and en dashes into the same tokens", () => {
+		const result = tokenizeAndCount("Don’t Don’t well–known well-known");
+		expect(result).toEqual([
+			{ text: "don't", value: 2 },
+			{ text: "well-known", value: 2 },
+		]);
+	});
+
+	it("strips quotation marks and trailing possessives from the edges", () => {
+		const result = tokenizeAndCount("'Hello' James' world");
+		expect(result).toEqual([
+			{ text: "hello", value: 1 },
+			{ text: "james", value: 1 },
+			{ text: "world", value: 1 },
+		]);
+	});
+
+	it("matches exclude entries after the same normalization", () => {
+		const result = tokenizeAndCount("Don’t stop", {
+			exclude: new Set([normalizeWordToken("Don’t")]),
+		});
+		expect(result).toEqual([{ text: "stop", value: 1 }]);
+	});
+});
+
+describe("normalizeWordToken", () => {
+	it("lowercases and trims", () => {
+		expect(normalizeWordToken("  Hello  ")).toBe("hello");
+	});
+
+	it("returns an empty string for punctuation-only input", () => {
+		expect(normalizeWordToken("---")).toBe("");
+		expect(normalizeWordToken("''")).toBe("");
 	});
 });
 

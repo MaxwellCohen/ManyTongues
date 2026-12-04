@@ -40,7 +40,11 @@ import {
 } from "#/features/word-cloud/translationCloud2";
 import { isExperimentalEngine } from "#/features/word-cloud/wordCloudEngine";
 import { usePostHog } from "#/lib/analytics";
-import { DEFAULT_STOPWORDS, tokenizeAndCount } from "#/lib/wordCloudUtils";
+import {
+	DEFAULT_STOPWORDS,
+	normalizeWordToken,
+	tokenizeAndCount,
+} from "#/lib/wordCloudUtils";
 
 const generatorSearchSchema = z.object({
 	input: z.string().optional(),
@@ -141,7 +145,7 @@ function WordCloudPage() {
 			for (const w of DEFAULT_STOPWORDS) set.add(w);
 		}
 		for (const w of resolvedSearch.customExclude) {
-			const t = w.trim().toLowerCase();
+			const t = normalizeWordToken(w);
 			if (t) set.add(t);
 		}
 		return set.size > 0 ? set : undefined;
@@ -306,7 +310,7 @@ function WordCloudPage() {
 									onBlur={(e) => {
 										const raw = e.target.value
 											.split(",")
-											.map((s) => s.trim().toLowerCase())
+											.map((s) => normalizeWordToken(s))
 											.filter(Boolean);
 										const prev = resolvedSearch.customExclude.join(", ");
 										const next = raw.join(", ");
