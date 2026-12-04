@@ -5,6 +5,11 @@ import {
 	NEON_SCREEN_CLASS,
 	NeonHud,
 } from "#/features/word-cloud/components/neon";
+import {
+	scaleWordCloud2Drawing,
+	wordCloudBitmapSize,
+	wordCloudPixelRatio,
+} from "#/features/word-cloud/wordCloudPixelRatio";
 import { usePostHog } from "#/lib/analytics";
 import { DEFAULT_BG } from "#/lib/wordCloudUtils";
 
@@ -102,9 +107,10 @@ const GLOW_FALLBACK_COLOR = "rgba(255, 255, 255, 0.35)";
 function withGlow(
 	ctx: CanvasRenderingContext2D | null,
 	color: WordCloud2Options["color"],
+	pixelRatio: number,
 ): WordCloud2Options["color"] {
 	if (!ctx) return color;
-	ctx.shadowBlur = GLOW_BLUR;
+	ctx.shadowBlur = GLOW_BLUR * pixelRatio;
 	ctx.shadowOffsetX = 0;
 	ctx.shadowOffsetY = 0;
 	ctx.shadowColor = GLOW_FALLBACK_COLOR;
@@ -121,24 +127,32 @@ function buildWordCloudLibOptions(args: {
 	backgroundColor: string;
 	options: WordCloud2Options;
 	ctx?: CanvasRenderingContext2D | null;
+	pixelRatio?: number;
 }): Record<string, unknown> {
-	const { words, backgroundColor, options, ctx = null } = args;
+	const { words, backgroundColor, options, ctx = null, pixelRatio = 1 } = args;
 	const list = wordsToList(words);
-	const weightFactor = options.weightFactor ?? defaultWeightFactor(words, 72);
+	const drawing = scaleWordCloud2Drawing(
+		{
+			weightFactor: options.weightFactor ?? defaultWeightFactor(words, 72),
+			gridSize: options.gridSize ?? 8,
+			minSize: options.minSize ?? 0,
+		},
+		pixelRatio,
+	);
 
 	return {
 		list,
-		weightFactor,
-		gridSize: options.gridSize ?? 8,
+		weightFactor: drawing.weightFactor,
+		gridSize: drawing.gridSize,
 		backgroundColor: sanitizeWordCloudBackground(backgroundColor),
 		fontFamily: options.fontFamily ?? "system-ui, sans-serif",
 		fontWeight: options.fontWeight ?? "normal",
 		minRotation: options.minRotation ?? -Math.PI / 2,
 		maxRotation: options.maxRotation ?? Math.PI / 2,
 		rotationSteps: options.rotationSteps ?? 0,
-		minSize: options.minSize ?? 0,
+		minSize: drawing.minSize,
 		clearCanvas: true,
-		color: withGlow(ctx, options.color ?? "random-dark"),
+		color: withGlow(ctx, options.color ?? "random-dark", pixelRatio),
 		shape: options.shape ?? "circle",
 		ellipticity: clampWordCloudEllipticity(options.ellipticity),
 		shuffle: options.shuffle ?? true,
@@ -214,17 +228,24 @@ export default function WordCloud2Canvas({
 		const [w, h] = size;
 		if (w <= 0 || h <= 0) return;
 
+		// Draw into a larger bitmap and let CSS scale it back down. wordcloud2
+		// sizes fonts in canvas pixels, so the gap and font sizes scale with it.
+		// The PNG download reads this same bitmap.
+		const pixelRatio = wordCloudPixelRatio();
+		const bitmap = wordCloudBitmapSize(w, h, pixelRatio);
+
 		let cancelled = false;
 		const draw = () => {
 			if (cancelled) return;
-			canvas.width = w;
-			canvas.height = h;
+			canvas.width = bitmap.width;
+			canvas.height = bitmap.height;
 			WordCloudLib(
 				canvas,
 				buildWordCloudLibOptions({
 					words,
 					backgroundColor,
 					options,
+					pixelRatio,
 					ctx: canvas.getContext("2d"),
 				}),
 			);
