@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 import PageHero from "#/components/layout/PageHero";
 import Accordion from "#/components/shell/Accordion";
@@ -64,6 +64,7 @@ import {
 
 const generatorSearchSchema = z.object({
 	input: z.string().optional(),
+	inputLocal: booleanSearchParam.optional(),
 	engine: z.enum(wordCloudEngineOptions).optional(),
 	filterStopwords: booleanSearchParam.optional(),
 	customExclude: csvSearchParam.optional(),
@@ -147,15 +148,32 @@ const CLOUD2_STYLE_DEFAULTS: Partial<CloudStyleFormState> = {
 	colors: DEFAULT_GENERATOR_SEARCH.colors,
 };
 
+function subscribeNever() {
+	return () => {};
+}
+
 function WordCloudPage() {
 	const posthog = usePostHog();
 	const navigate = useNavigate({ from: "/text-cloud" });
 	const searchFromUrl = Route.useSearch();
-	const resolvedSearch = useMemo(
-		() => resolveTextCloudPageSearch(searchFromUrl),
-		[searchFromUrl],
+	// Defer sessionStorage reads until the client is mounted to avoid SSR mismatch.
+	const hasBrowserStorage = useSyncExternalStore(
+		subscribeNever,
+		() => true,
+		() => false,
 	);
-	const inputStoredLocally = isTextCloudInputLocalOnly(resolvedSearch.input);
+	const resolvedSearch = useMemo(
+		() =>
+			resolveTextCloudPageSearch(
+				searchFromUrl,
+				hasBrowserStorage ? undefined : null,
+			),
+		[searchFromUrl, hasBrowserStorage],
+	);
+	const inputStoredLocally = isTextCloudInputLocalOnly(
+		resolvedSearch.input,
+		resolvedSearch.inputLocal,
+	);
 
 	const updateSearch = (updates: Partial<FullGeneratorSearch>) => {
 		const next = { ...resolvedSearch, ...updates };
@@ -184,6 +202,14 @@ function WordCloudPage() {
 		return set;
 	}, [resolvedSearch.customExclude]);
 
+	const singleTokenCustomExclude = useMemo(() => {
+		const set = new Set<string>();
+		for (const token of customExcludeSet) {
+			if (!token.includes(" ")) set.add(token);
+		}
+		return set;
+	}, [customExcludeSet]);
+
 	const rankedWords = useMemo(
 		() =>
 			filterWordsByMinLength(
@@ -206,29 +232,40 @@ function WordCloudPage() {
 	const frequencyUnitPlural =
 		resolvedSearch.tokenMode === "words" ? "words" : "phrases";
 
+	const isCustomExcluded = useCallback(
+		(text: string) => {
+			if (customExcludeSet.has(text)) return true;
+			// In phrase modes, a single-token "Also exclude" entry hides any n-gram
+			// that contains that token (backwards-compatible with typed word lists).
+			if (resolvedSearch.tokenMode === "words") return false;
+			return text.split(" ").some((part) => singleTokenCustomExclude.has(part));
+		},
+		[customExcludeSet, resolvedSearch.tokenMode, singleTokenCustomExclude],
+	);
+
 	const frequencyWords = useMemo(
 		() =>
 			limitCloudWords(rankedWords, Math.max(resolvedSearch.maxWords, 100)).map(
 				(word) => ({
 					...word,
-					excluded: customExcludeSet.has(word.text),
+					excluded: isCustomExcluded(word.text),
 				}),
 			),
-		[rankedWords, resolvedSearch.maxWords, customExcludeSet],
+		[rankedWords, resolvedSearch.maxWords, isCustomExcluded],
 	);
 
 	const words = useMemo(
 		() =>
 			limitCloudWords(
-				rankedWords.filter((word) => !customExcludeSet.has(word.text)),
+				rankedWords.filter((word) => !isCustomExcluded(word.text)),
 				resolvedSearch.maxWords,
 			),
-		[rankedWords, customExcludeSet, resolvedSearch.maxWords],
+		[rankedWords, resolvedSearch.maxWords, isCustomExcluded],
 	);
 	const hasWords = words.length > 0;
 	const hasSourceText = resolvedSearch.input.trim().length > 0;
 	const matchedWordCount = rankedWords.filter(
-		(word) => !customExcludeSet.has(word.text),
+		(word) => !isCustomExcluded(word.text),
 	).length;
 	const hiddenWordCount = Math.max(0, matchedWordCount - words.length);
 	const emptyCloudMessage = hasSourceText

@@ -39,6 +39,11 @@ export {
 
 export type GeneratorSearch = {
 	input?: string;
+	/**
+	 * When true and `input` is omitted, restore a long draft from this tab's
+	 * sessionStorage. Share links without this flag never pick up local drafts.
+	 */
+	inputLocal?: boolean;
 	engine?: WordCloudEngine;
 	/** When true, exclude DEFAULT_STOPWORDS from the word cloud. */
 	filterStopwords?: boolean;
@@ -79,6 +84,7 @@ export type FullGeneratorSearch = Required<GeneratorSearch>;
 
 export const DEFAULT_GENERATOR_SEARCH: FullGeneratorSearch = {
 	input: DEFAULT_TEXT,
+	inputLocal: false,
 	engine: DEFAULT_WORD_CLOUD_ENGINE,
 	filterStopwords: false,
 	customExclude: [],

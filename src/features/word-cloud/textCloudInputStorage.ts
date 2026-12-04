@@ -1,5 +1,4 @@
 import {
-	DEFAULT_GENERATOR_SEARCH,
 	type FullGeneratorSearch,
 	type GeneratorSearch,
 	getGeneratorSearchForUrl,
@@ -30,15 +29,18 @@ export function readStoredTextCloudInput(
 	}
 }
 
+/** @returns false when storage is unavailable or the write threw. */
 export function writeStoredTextCloudInput(
 	input: string,
 	storage: Pick<Storage, "setItem"> | null = getSessionStorage(),
-): void {
-	if (!storage) return;
+): boolean {
+	if (!storage) return false;
 	try {
 		storage.setItem(TEXT_CLOUD_INPUT_STORAGE_KEY, input);
+		return true;
 	} catch {
 		// Quota or private-mode failures should not break typing.
+		return false;
 	}
 }
 
@@ -59,8 +61,10 @@ function getSessionStorage(): Storage | null {
 }
 
 /**
- * URL search wins when it explicitly carries `input` (including shared links).
- * Otherwise a long draft from this tab's sessionStorage is restored.
+ * URL `input` always wins. Local session drafts are restored only when the URL
+ * explicitly marks `inputLocal` (so shared filter-only links never pick up a
+ * recipient's parked article). Pass `storage: null` on the server / first paint
+ * to avoid hydration mismatches.
  */
 export function resolveTextCloudPageSearch(
 	searchFromUrl: GeneratorSearch,
@@ -68,6 +72,10 @@ export function resolveTextCloudPageSearch(
 ): FullGeneratorSearch {
 	const resolved = resolveGeneratorSearch(searchFromUrl);
 	if (searchFromUrl.input !== undefined) {
+		return resolved;
+	}
+
+	if (!searchFromUrl.inputLocal || !storage) {
 		return resolved;
 	}
 
@@ -81,7 +89,8 @@ export function resolveTextCloudPageSearch(
 
 /**
  * Sync short input into the URL; park longer drafts in sessionStorage and omit
- * them from the shareable query string.
+ * them from the shareable query string (flagged with `inputLocal`).
+ * If parking fails, keep the text in the URL so a refresh does not lose it.
  */
 export function getTextCloudSearchForUrl(
 	state: FullGeneratorSearch,
@@ -90,15 +99,23 @@ export function getTextCloudSearchForUrl(
 	const diff = getGeneratorSearchForUrl(state);
 
 	if (shouldStoreTextCloudInputLocally(state.input)) {
-		writeStoredTextCloudInput(state.input, storage);
+		const parked = writeStoredTextCloudInput(state.input, storage);
+		if (!parked) {
+			const { inputLocal: _drop, ...rest } = diff;
+			return { ...rest, input: state.input };
+		}
 		const { input: _omitted, ...rest } = diff;
-		return rest;
+		return { ...rest, inputLocal: true };
 	}
 
 	clearStoredTextCloudInput(storage);
-	return diff;
+	const { inputLocal: _drop, ...rest } = diff;
+	return rest;
 }
 
-export function isTextCloudInputLocalOnly(input: string): boolean {
-	return shouldStoreTextCloudInputLocally(input);
+export function isTextCloudInputLocalOnly(
+	input: string,
+	inputLocal = false,
+): boolean {
+	return inputLocal || shouldStoreTextCloudInputLocally(input);
 }

@@ -53,11 +53,17 @@ export function useTranslatePage({
 	);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// Start empty so SSR and the first client paint match; hydrate from
+	// localStorage after mount.
 	const [recentPhrases, setRecentPhrases] = useState<RecentTranslatorPhrase[]>(
-		() => readRecentTranslatorPhrases(),
+		[],
 	);
 	const loadedPhraseRef = useRef<string | null>(null);
 	const requestSeqRef = useRef(0);
+
+	useEffect(() => {
+		setRecentPhrases(readRecentTranslatorPhrases());
+	}, []);
 
 	const updateSearch = useCallback(
 		(updates: Partial<FullExperimentalTranslatorSearch>) => {
