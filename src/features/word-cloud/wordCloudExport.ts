@@ -5,7 +5,7 @@ import {
 import { DEFAULT_BG } from "#/lib/wordCloudUtils";
 
 /** Slugify a string for use in a download filename. */
-function toWordCloudFileSlug(input: string): string {
+export function toWordCloudFileSlug(input: string): string {
 	return (
 		input
 			.trim()
