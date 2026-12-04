@@ -3,9 +3,11 @@ import {
 	DEFAULT_BG,
 	DEFAULT_COLORS,
 	DEFAULT_FONT_FAMILY,
+	DEFAULT_MAX_CLOUD_WORDS,
 	DEFAULT_STOPWORDS,
 	DEFAULT_TEXT,
 	FONT_FAMILY_OPTIONS,
+	limitCloudWords,
 	normalizeWordToken,
 	SCALE_OPTIONS,
 	tokenizeAndCount,
@@ -115,6 +117,52 @@ describe("normalizeWordToken", () => {
 	it("returns an empty string for punctuation-only input", () => {
 		expect(normalizeWordToken("---")).toBe("");
 		expect(normalizeWordToken("''")).toBe("");
+	});
+});
+
+describe("limitCloudWords", () => {
+	const words = [
+		{ text: "rare", value: 1 },
+		{ text: "common", value: 5 },
+		{ text: "medium", value: 3 },
+	];
+
+	it("returns every word when the list is already within the cap", () => {
+		expect(limitCloudWords(words, 10)).toEqual(words);
+	});
+
+	it("does not mutate the input list", () => {
+		const input = [...words];
+		limitCloudWords(input, 1);
+		expect(input).toEqual(words);
+	});
+
+	it("keeps the highest frequencies when the list is longer than the cap", () => {
+		expect(limitCloudWords(words, 2)).toEqual([
+			{ text: "common", value: 5 },
+			{ text: "medium", value: 3 },
+		]);
+	});
+
+	it("keeps earlier ties ahead of later ones", () => {
+		const tied = [
+			{ text: "alpha", value: 2 },
+			{ text: "beta", value: 2 },
+			{ text: "gamma", value: 1 },
+		];
+		expect(limitCloudWords(tied, 2).map((word) => word.text)).toEqual([
+			"alpha",
+			"beta",
+		]);
+	});
+
+	it("ignores a cap that is not a positive integer", () => {
+		expect(limitCloudWords(words, Number.NaN)).toEqual(words);
+		expect(limitCloudWords(words, 0)).toEqual(words);
+	});
+
+	it("uses a default cap large enough for a short note and small enough to layout", () => {
+		expect(DEFAULT_MAX_CLOUD_WORDS).toBe(100);
 	});
 });
 

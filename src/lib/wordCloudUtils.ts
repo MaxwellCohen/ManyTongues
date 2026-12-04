@@ -80,6 +80,27 @@ export function tokenizeAndCount(
 		.sort((a, b) => b.value - a.value);
 }
 
+/** Default number of words drawn. Long texts stay readable and layout stays fast. */
+export const DEFAULT_MAX_CLOUD_WORDS = 100;
+export const MIN_CLOUD_WORDS = 1;
+export const MAX_CLOUD_WORDS = 400;
+
+/**
+ * Keep the highest-frequency words, up to `maxWords`.
+ * Order is unchanged when nothing is dropped. A longer list is ranked by
+ * `value` (stable for ties) and then sliced.
+ */
+export function limitCloudWords<T extends { value: number }>(
+	words: readonly T[],
+	maxWords: number,
+): T[] {
+	const cap = Math.floor(maxWords);
+	if (!Number.isFinite(cap) || cap < 1 || words.length <= cap) {
+		return [...words];
+	}
+	return [...words].sort((a, b) => b.value - a.value).slice(0, cap);
+}
+
 export const SCALE_OPTIONS = [
 	{ value: "linear", label: "Linear" },
 	{ value: "sqrt", label: "Square root" },

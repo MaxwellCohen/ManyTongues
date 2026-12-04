@@ -9,6 +9,7 @@ import {
 	NeonCard,
 } from "#/features/word-cloud/components/neon";
 import WordCloudOptionCheckboxField from "#/features/word-cloud/components/option-fields/WordCloudOptionCheckboxField";
+import WordCloudOptionNumberField from "#/features/word-cloud/components/option-fields/WordCloudOptionNumberField";
 import SourceTextPanel from "#/features/word-cloud/components/SourceTextPanel";
 import WordCloud2Canvas from "#/features/word-cloud/components/WordCloud2Canvas";
 import type { CloudStyleFormState } from "#/features/word-cloud/components/WordCloud2OptionsForm";
@@ -42,6 +43,9 @@ import { isExperimentalEngine } from "#/features/word-cloud/wordCloudEngine";
 import { usePostHog } from "#/lib/analytics";
 import {
 	DEFAULT_STOPWORDS,
+	limitCloudWords,
+	MAX_CLOUD_WORDS,
+	MIN_CLOUD_WORDS,
 	normalizeWordToken,
 	tokenizeAndCount,
 } from "#/lib/wordCloudUtils";
@@ -51,6 +55,12 @@ const generatorSearchSchema = z.object({
 	engine: z.enum(wordCloudEngineOptions).optional(),
 	filterStopwords: booleanSearchParam.optional(),
 	customExclude: csvSearchParam.optional(),
+	maxWords: z.coerce
+		.number()
+		.int()
+		.min(MIN_CLOUD_WORDS)
+		.max(MAX_CLOUD_WORDS)
+		.optional(),
 	minFontSize: z.coerce.number().int().min(1).max(200).optional(),
 	maxFontSize: z.coerce.number().int().min(1).max(200).optional(),
 	padding: z.coerce.number().int().min(0).max(20).optional(),
@@ -151,14 +161,19 @@ function WordCloudPage() {
 		return set.size > 0 ? set : undefined;
 	}, [resolvedSearch.filterStopwords, resolvedSearch.customExclude]);
 
-	const words = useMemo(
+	const countedWords = useMemo(
 		() =>
 			tokenizeAndCount(resolvedSearch.input, {
 				exclude: excludeSet,
 			}),
 		[resolvedSearch.input, excludeSet],
 	);
+	const words = useMemo(
+		() => limitCloudWords(countedWords, resolvedSearch.maxWords),
+		[countedWords, resolvedSearch.maxWords],
+	);
 	const hasWords = words.length > 0;
+	const hiddenWordCount = countedWords.length - words.length;
 
 	const palette = useMemo(
 		() => getGeneratorPalette(resolvedSearch.colors),
@@ -245,6 +260,12 @@ function WordCloudPage() {
 								value={resolvedSearch.engine}
 								onChange={(engine) => updateSearch({ engine })}
 							/>
+							{hiddenWordCount > 0 ? (
+								<p className="font-mono text-xs text-muted-ink">
+									Showing the {words.length} most frequent of{" "}
+									{countedWords.length} words
+								</p>
+							) : null}
 						</div>
 						{experimental ? (
 							<WordCloud2Canvas
@@ -294,6 +315,16 @@ function WordCloudPage() {
 									updateSearch({ filterStopwords: checked })
 								}
 								onBlur={(checked) => updateSearch({ filterStopwords: checked })}
+							/>
+							<WordCloudOptionNumberField
+								label="Max words in the cloud"
+								value={resolvedSearch.maxWords}
+								defaultValue={resolvedSearch.maxWords}
+								min={MIN_CLOUD_WORDS}
+								max={MAX_CLOUD_WORDS}
+								step={10}
+								onChange={(maxWords) => updateSearch({ maxWords })}
+								onBlur={(maxWords) => updateSearch({ maxWords })}
 							/>
 							<label className="block">
 								<span className="mb-1.5 block font-mono text-xs font-medium text-sea-ink-soft">

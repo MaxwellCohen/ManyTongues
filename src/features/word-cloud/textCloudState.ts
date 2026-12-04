@@ -2,6 +2,7 @@ import {
 	DEFAULT_BG,
 	DEFAULT_COLORS,
 	DEFAULT_FONT_FAMILY,
+	DEFAULT_MAX_CLOUD_WORDS,
 	DEFAULT_TEXT,
 	type SpiralType,
 } from "#/lib/wordCloudUtils";
@@ -37,6 +38,8 @@ export type GeneratorSearch = {
 	filterStopwords?: boolean;
 	/** Additional words to exclude (e.g. custom stopwords). */
 	customExclude?: string[];
+	/** How many of the most frequent words to draw. */
+	maxWords?: number;
 	minFontSize?: number;
 	maxFontSize?: number;
 	padding?: number;
@@ -69,6 +72,7 @@ export const DEFAULT_GENERATOR_SEARCH: FullGeneratorSearch = {
 	engine: DEFAULT_WORD_CLOUD_ENGINE,
 	filterStopwords: false,
 	customExclude: [],
+	maxWords: DEFAULT_MAX_CLOUD_WORDS,
 	minFontSize: 14,
 	maxFontSize: 72,
 	padding: 1,
