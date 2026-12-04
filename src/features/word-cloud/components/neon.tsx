@@ -25,10 +25,6 @@ export const NEON_EXPORT_BUTTON_CLASS =
 export const NEON_CARD_HEADING_CLASS =
 	"font-display text-xs font-extrabold tracking-[0.1em] text-muted-ink uppercase";
 
-/** Plain mono text input matching the prompt bar look (smaller). */
-export const NEON_TEXT_INPUT_CLASS =
-	"ui-field w-full rounded-xl border border-tint/14 bg-tint/[0.045] px-3 py-2 font-mono text-sm text-sea-ink placeholder:text-muted-ink focus:border-neon-cyan/60 focus:outline-none focus:ring-1 focus:ring-neon-cyan/60";
-
 /** Stacked side-panel card. */
 export function NeonCard({
 	title,

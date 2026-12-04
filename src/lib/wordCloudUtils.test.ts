@@ -65,6 +65,31 @@ describe("tokenizeAndCount", () => {
 		]);
 	});
 
+	it("counts bigrams after dropping excluded tokens from the stream", () => {
+		const result = tokenizeAndCount("the quick brown fox jumps", {
+			exclude: new Set(["the"]),
+			ngramSize: 2,
+		});
+		expect(result).toEqual([
+			{ text: "quick brown", value: 1 },
+			{ text: "brown fox", value: 1 },
+			{ text: "fox jumps", value: 1 },
+		]);
+	});
+
+	it("counts trigrams and ranks repeated phrases first", () => {
+		const result = tokenizeAndCount(
+			"one two three one two three four five six",
+			{ ngramSize: 3 },
+		);
+		expect(result[0]).toEqual({ text: "one two three", value: 2 });
+		expect(result.map((entry) => entry.text)).toContain("four five six");
+	});
+
+	it("returns no n-grams when the stream is shorter than ngramSize", () => {
+		expect(tokenizeAndCount("only two", { ngramSize: 3 })).toEqual([]);
+	});
+
 	it("exclude is case-insensitive (tokens are lowercased)", () => {
 		const result = tokenizeAndCount("The Cat", {
 			exclude: new Set(["the"]),

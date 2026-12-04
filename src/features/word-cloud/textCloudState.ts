@@ -6,6 +6,8 @@ import {
 	DEFAULT_MIN_WORD_LENGTH,
 	DEFAULT_TEXT,
 	type SpiralType,
+	TOKEN_MODE_OPTIONS,
+	type TokenMode,
 } from "#/lib/wordCloudUtils";
 import {
 	getSearchDiffFromDefaults,
@@ -25,6 +27,9 @@ import {
 
 export const generatorScaleOptions = ["linear", "sqrt", "log"] as const;
 export const generatorSpiralOptions = ["archimedean", "rectangular"] as const;
+export const generatorTokenModeOptions = TOKEN_MODE_OPTIONS.map(
+	(option) => option.value,
+) as [TokenMode, ...TokenMode[]];
 
 export {
 	translatorCloud2FontWeightOptions,
@@ -34,11 +39,18 @@ export {
 
 export type GeneratorSearch = {
 	input?: string;
+	/**
+	 * When true and `input` is omitted, restore a long draft from this tab's
+	 * sessionStorage. Share links without this flag never pick up local drafts.
+	 */
+	inputLocal?: boolean;
 	engine?: WordCloudEngine;
 	/** When true, exclude DEFAULT_STOPWORDS from the word cloud. */
 	filterStopwords?: boolean;
 	/** Additional words to exclude (e.g. custom stopwords). */
 	customExclude?: string[];
+	/** Count single words, or sliding two-/three-word phrases. */
+	tokenMode?: TokenMode;
 	/** How many of the most frequent words to draw. */
 	maxWords?: number;
 	/** Drop tokens shorter than this many characters. */
@@ -72,9 +84,11 @@ export type FullGeneratorSearch = Required<GeneratorSearch>;
 
 export const DEFAULT_GENERATOR_SEARCH: FullGeneratorSearch = {
 	input: DEFAULT_TEXT,
+	inputLocal: false,
 	engine: DEFAULT_WORD_CLOUD_ENGINE,
 	filterStopwords: false,
 	customExclude: [],
+	tokenMode: "words",
 	maxWords: DEFAULT_MAX_CLOUD_WORDS,
 	minWordLength: DEFAULT_MIN_WORD_LENGTH,
 	minFontSize: 14,
