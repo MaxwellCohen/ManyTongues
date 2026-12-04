@@ -61,4 +61,18 @@ describe("CopyPageLinkButton", () => {
 
 		expect(button?.textContent).toContain("Copy link");
 	});
+
+	it("can show a custom confirmation when the link omits local content", async () => {
+		const { container } = render(
+			<CopyPageLinkButton
+				getUrl={() => "https://example.com/text-cloud"}
+				copiedLabel="Link copied (text stays on this device)"
+			/>,
+		);
+		const button = container.querySelector("button");
+		await act(async () => {
+			fireEvent.click(button!);
+		});
+		expect(button?.textContent).toContain("text stays on this device");
+	});
 });

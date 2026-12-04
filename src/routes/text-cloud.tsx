@@ -227,14 +227,16 @@ function WordCloudPage() {
 	);
 	const hasWords = words.length > 0;
 	const hasSourceText = resolvedSearch.input.trim().length > 0;
-	const hiddenWordCount = Math.max(
-		0,
-		rankedWords.filter((word) => !customExcludeSet.has(word.text)).length -
-			words.length,
-	);
+	const matchedWordCount = rankedWords.filter(
+		(word) => !customExcludeSet.has(word.text),
+	).length;
+	const hiddenWordCount = Math.max(0, matchedWordCount - words.length);
 	const emptyCloudMessage = hasSourceText
-		? "> No words match the current filters. Loosen Word filters to draw a cloud."
+		? `> No ${frequencyUnitPlural} match the current filters. Loosen Word filters to draw a cloud.`
 		: "> Add text or load a file to see your word cloud preview.";
+	const copyLinkCopiedLabel = inputStoredLocally
+		? "Link copied (text stays on this device)"
+		: undefined;
 
 	const palette = useMemo(
 		() => getGeneratorPalette(resolvedSearch.colors),
@@ -324,7 +326,7 @@ function WordCloudPage() {
 							{hiddenWordCount > 0 ? (
 								<p className="font-mono text-xs text-muted-ink">
 									Showing the {words.length} most frequent of{" "}
-									{countedWords.length} words
+									{matchedWordCount} {frequencyUnitPlural}
 								</p>
 							) : null}
 						</div>
@@ -337,6 +339,7 @@ function WordCloudPage() {
 								options={cloud2Options}
 								downloadName={resolvedSearch.input}
 								emptyMessage={emptyCloudMessage}
+								copyLinkCopiedLabel={copyLinkCopiedLabel}
 							/>
 						) : (
 							<WordCloudCanvas
@@ -348,6 +351,7 @@ function WordCloudPage() {
 								options={classicOptions}
 								downloadName={resolvedSearch.input}
 								emptyMessage={emptyCloudMessage}
+								copyLinkCopiedLabel={copyLinkCopiedLabel}
 							/>
 						)}
 					</div>
