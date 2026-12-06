@@ -1,6 +1,6 @@
 /** Bitmap scale for the experimental canvas. At least 2× so the on-screen cloud and the PNG match the classic engine's export, capped so a 3× phone does not allocate a huge canvas. */
-export const WORD_CLOUD_MIN_PIXEL_RATIO = 2;
-export const WORD_CLOUD_MAX_PIXEL_RATIO = 3;
+const WORD_CLOUD_MIN_PIXEL_RATIO = 2;
+const WORD_CLOUD_MAX_PIXEL_RATIO = 3;
 
 export function wordCloudPixelRatio(devicePixelRatio?: number): number {
 	const reported =

@@ -53,6 +53,7 @@ export default function WordCloudCanvas({
 	downloadName,
 	prompt,
 	emptyMessage = "> Add text or translations to see your word cloud preview.",
+	copyLinkCopiedLabel,
 	children,
 }: {
 	words: { text: string; value: number }[];
@@ -67,6 +68,8 @@ export default function WordCloudCanvas({
 	prompt?: React.ReactNode;
 	/** Shown when mounted but the cloud has nothing to draw. */
 	emptyMessage?: string;
+	/** Confirmation text after copying the page link. */
+	copyLinkCopiedLabel?: string;
 	children?: React.ReactNode;
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -188,7 +191,7 @@ export default function WordCloudCanvas({
 				engine="classic"
 			>
 				<div className="flex flex-wrap items-center gap-2">
-					<CopyPageLinkButton />
+					<CopyPageLinkButton copiedLabel={copyLinkCopiedLabel} />
 					{mounted && hasWords ? (
 						<button
 							type="button"

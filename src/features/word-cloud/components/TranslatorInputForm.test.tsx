@@ -230,4 +230,44 @@ describe("TranslatorInputForm", () => {
 		fireEvent.click(retry!);
 		expect(onRetry).toHaveBeenCalled();
 	});
+
+	it("lists recent phrases and clears them", () => {
+		const onSelectRecent = vi.fn();
+		const onClearRecent = vi.fn();
+		const { container } = render(
+			<TranslatorInputForm
+				{...baseProps}
+				initialInput=""
+				loading={false}
+				error={null}
+				translationCount={0}
+				recentPhrases={[
+					{
+						phrase: "everything will be great",
+						sourceLanguage: "en",
+						savedAt: 1,
+					},
+				]}
+				onTranslate={vi.fn()}
+				onBlur={vi.fn()}
+				onSelectRecent={onSelectRecent}
+				onClearRecent={onClearRecent}
+			/>,
+		);
+		expect(container.textContent).toContain("Recent phrases");
+		const recent = [...container.querySelectorAll("button")].find((b) =>
+			b.textContent?.includes("everything will be great"),
+		);
+		fireEvent.click(recent!);
+		expect(onSelectRecent).toHaveBeenCalledWith({
+			phrase: "everything will be great",
+			sourceLanguage: "en",
+			savedAt: 1,
+		});
+		const clear = [...container.querySelectorAll("button")].find((b) =>
+			b.textContent?.includes("Clear recent"),
+		);
+		fireEvent.click(clear!);
+		expect(onClearRecent).toHaveBeenCalled();
+	});
 });

@@ -6,6 +6,7 @@ import {
 	NEON_SCREEN_CLASS,
 	NeonHud,
 } from "#/features/word-cloud/components/neon";
+import { toWordCloudFileSlug } from "#/features/word-cloud/wordCloudExport";
 import {
 	scaleWordCloud2Drawing,
 	wordCloudBitmapSize,
@@ -70,18 +71,6 @@ function defaultWeightFactor(
 	if (!words.length) return 1;
 	const maxVal = Math.max(...words.map((w) => w.value), 1);
 	return maxFontSize / maxVal;
-}
-
-/** Slugify a string for use in a download filename. */
-function toFileSlug(input: string): string {
-	return (
-		input
-			.trim()
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-|-$/g, "")
-			.slice(0, 40) || "word-cloud"
-	);
 }
 
 const HEX6_BG = /^#[0-9A-Fa-f]{6}$/;
@@ -170,6 +159,7 @@ export default function WordCloud2Canvas({
 	downloadName,
 	prompt,
 	emptyMessage = "> Add text or translations to see your word cloud preview.",
+	copyLinkCopiedLabel,
 	children,
 }: {
 	words: { text: string; value: number }[];
@@ -183,6 +173,8 @@ export default function WordCloud2Canvas({
 	prompt?: React.ReactNode;
 	/** Shown when mounted but the cloud has nothing to draw. */
 	emptyMessage?: string;
+	/** Confirmation text after copying the page link. */
+	copyLinkCopiedLabel?: string;
 	children?: React.ReactNode;
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -291,7 +283,7 @@ export default function WordCloud2Canvas({
 		const dataUrl = canvas.toDataURL("image/png");
 		const a = document.createElement("a");
 		a.href = dataUrl;
-		a.download = `${downloadName ? toFileSlug(downloadName) : "word-cloud"}.png`;
+		a.download = `${downloadName ? toWordCloudFileSlug(downloadName) : "word-cloud"}.png`;
 		a.click();
 		posthog?.capture("word_cloud_downloaded", {
 			word_count: words.length,
@@ -339,7 +331,7 @@ export default function WordCloud2Canvas({
 				engine="experimental"
 			>
 				<div className="flex flex-wrap items-center gap-2">
-					<CopyPageLinkButton />
+					<CopyPageLinkButton copiedLabel={copyLinkCopiedLabel} />
 					{mounted && hasWords ? (
 						<button
 							type="button"

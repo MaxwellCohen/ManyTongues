@@ -11,6 +11,12 @@ import {
 	parseWeights,
 } from "#/features/word-cloud/translateState";
 import {
+	clearRecentTranslatorPhrases,
+	type RecentTranslatorPhrase,
+	readRecentTranslatorPhrases,
+	rememberTranslatorPhrase,
+} from "#/features/word-cloud/translatorPhraseHistory";
+import {
 	getTranslatorPalette,
 	getTranslatorSearchForUrl,
 	serializeWeights,
@@ -47,8 +53,17 @@ export function useTranslatePage({
 	);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	// Start empty so SSR and the first client paint match; hydrate from
+	// localStorage after mount.
+	const [recentPhrases, setRecentPhrases] = useState<RecentTranslatorPhrase[]>(
+		[],
+	);
 	const loadedPhraseRef = useRef<string | null>(null);
 	const requestSeqRef = useRef(0);
+
+	useEffect(() => {
+		setRecentPhrases(readRecentTranslatorPhrases());
+	}, []);
 
 	const updateSearch = useCallback(
 		(updates: Partial<FullExperimentalTranslatorSearch>) => {
@@ -63,19 +78,31 @@ export function useTranslatePage({
 			result: Awaited<ReturnType<typeof getOrTranslatePhrase>>,
 			phrase: string,
 			syncInputOnFailure: boolean,
+			sourceLanguage?: string,
+			rememberPhrase = false,
 		) => {
+			const language = sourceLanguage ?? resolvedSearch.sourceLanguage;
 			const applied = applyPhraseTranslationResult(
 				result,
 				resolvedSearch,
 				phrase,
-				{ syncInputOnFailure },
+				{ syncInputOnFailure, sourceLanguage: language },
 			);
 			setTranslations(applied.translations);
 			setError(applied.error);
 			onSyncToUrl(applied.urlPatch);
+			// Only user-initiated translations go into history, not shared-link loads.
+			if (rememberPhrase && !applied.error && applied.translations.size > 0) {
+				setRecentPhrases(rememberTranslatorPhrase(phrase, language));
+			}
 		},
 		[resolvedSearch, onSyncToUrl],
 	);
+
+	const clearRecentPhrases = useCallback(() => {
+		clearRecentTranslatorPhrases();
+		setRecentPhrases([]);
+	}, []);
 
 	// Re-run only when the phrase inputs change; loadedPhraseRef guards repeat loads.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: intentionally narrow deps
@@ -119,8 +146,9 @@ export function useTranslatePage({
 	]);
 
 	const requestTranslate = useCallback(
-		(phraseOverride?: string) => {
+		(phraseOverride?: string, sourceLanguageOverride?: string) => {
 			const trimmed = (phraseOverride ?? formState.input).trim();
+			const sourceLanguage = sourceLanguageOverride ?? formState.sourceLanguage;
 			if (!trimmed) {
 				setError("Enter some text to translate.");
 				setTranslations(new Map());
@@ -134,12 +162,12 @@ export function useTranslatePage({
 			getOrTranslatePhrase({
 				data: {
 					phrase: trimmed,
-					sourceLanguage: formState.sourceLanguage,
+					sourceLanguage,
 				},
 			})
 				.then((result) => {
 					if (seq !== requestSeqRef.current) return;
-					handleTranslateResult(result, trimmed, true);
+					handleTranslateResult(result, trimmed, true, sourceLanguage, true);
 				})
 				.finally(() => {
 					if (seq === requestSeqRef.current) {
@@ -264,5 +292,7 @@ export function useTranslatePage({
 		hasWords,
 		palette,
 		cloudOptions,
+		recentPhrases,
+		clearRecentPhrases,
 	};
 }

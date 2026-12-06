@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 import PageHero from "#/components/layout/PageHero";
 import Accordion from "#/components/shell/Accordion";
@@ -9,6 +9,7 @@ import { Input } from "#/components/ui/input";
 import { NeonCard } from "#/features/word-cloud/components/neon";
 import WordCloudOptionCheckboxField from "#/features/word-cloud/components/option-fields/WordCloudOptionCheckboxField";
 import WordCloudOptionNumberField from "#/features/word-cloud/components/option-fields/WordCloudOptionNumberField";
+import WordCloudOptionSelectField from "#/features/word-cloud/components/option-fields/WordCloudOptionSelectField";
 import SourceTextPanel from "#/features/word-cloud/components/SourceTextPanel";
 import WordCloud2Canvas from "#/features/word-cloud/components/WordCloud2Canvas";
 import type { CloudStyleFormState } from "#/features/word-cloud/components/WordCloud2OptionsForm";
@@ -23,17 +24,22 @@ import {
 	csvSearchParam,
 } from "#/features/word-cloud/searchParams";
 import {
+	getTextCloudSearchForUrl,
+	isTextCloudInputLocalOnly,
+	resolveTextCloudPageSearch,
+} from "#/features/word-cloud/textCloudInputStorage";
+import {
 	DEFAULT_GENERATOR_SEARCH,
 	type FullGeneratorSearch,
 	generatorScaleOptions,
 	generatorSpiralOptions,
+	generatorTokenModeOptions,
 	getGeneratorPalette,
-	getGeneratorSearchForUrl,
-	resolveGeneratorSearch,
 	translatorCloud2FontWeightOptions,
 	translatorCloud2ShapeOptions,
 	wordCloudEngineOptions,
 } from "#/features/word-cloud/textCloudState";
+import { toggleCustomExclude } from "#/features/word-cloud/toggleCustomExclude";
 import { hashWordForColor } from "#/features/word-cloud/translateState";
 import {
 	degToRad,
@@ -49,15 +55,20 @@ import {
 	MAX_WORD_LENGTH,
 	MIN_CLOUD_WORDS,
 	MIN_WORD_LENGTH,
+	ngramSizeForTokenMode,
 	normalizeWordToken,
+	TOKEN_MODE_OPTIONS,
+	type TokenMode,
 	tokenizeAndCount,
 } from "#/lib/wordCloudUtils";
 
 const generatorSearchSchema = z.object({
 	input: z.string().optional(),
+	inputLocal: booleanSearchParam.optional(),
 	engine: z.enum(wordCloudEngineOptions).optional(),
 	filterStopwords: booleanSearchParam.optional(),
 	customExclude: csvSearchParam.optional(),
+	tokenMode: z.enum(generatorTokenModeOptions).optional(),
 	maxWords: z.coerce
 		.number()
 		.int()
@@ -137,20 +148,39 @@ const CLOUD2_STYLE_DEFAULTS: Partial<CloudStyleFormState> = {
 	colors: DEFAULT_GENERATOR_SEARCH.colors,
 };
 
+function subscribeNever() {
+	return () => {};
+}
+
 function WordCloudPage() {
 	const posthog = usePostHog();
 	const navigate = useNavigate({ from: "/text-cloud" });
 	const searchFromUrl = Route.useSearch();
+	// Defer sessionStorage reads until the client is mounted to avoid SSR mismatch.
+	const hasBrowserStorage = useSyncExternalStore(
+		subscribeNever,
+		() => true,
+		() => false,
+	);
 	const resolvedSearch = useMemo(
-		() => resolveGeneratorSearch(searchFromUrl),
-		[searchFromUrl],
+		() =>
+			resolveTextCloudPageSearch(
+				searchFromUrl,
+				hasBrowserStorage ? undefined : null,
+			),
+		[searchFromUrl, hasBrowserStorage],
+	);
+	const inputStoredLocally = isTextCloudInputLocalOnly(
+		resolvedSearch.input,
+		resolvedSearch.inputLocal,
 	);
 
 	const updateSearch = (updates: Partial<FullGeneratorSearch>) => {
 		const next = { ...resolvedSearch, ...updates };
 		navigate({
 			to: "/text-cloud",
-			search: getGeneratorSearchForUrl(next),
+			search: getTextCloudSearchForUrl(next),
+			// Live typing must replace the current history entry, not push one per keystroke.
 			replace: true,
 			resetScroll: false,
 		});
@@ -158,38 +188,92 @@ function WordCloudPage() {
 
 	const experimental = isExperimentalEngine(resolvedSearch.engine);
 
-	const excludeSet = useMemo(() => {
+	const stopwordExcludeSet = useMemo(() => {
+		if (!resolvedSearch.filterStopwords) return undefined;
+		return new Set<string>(DEFAULT_STOPWORDS);
+	}, [resolvedSearch.filterStopwords]);
+
+	const customExcludeSet = useMemo(() => {
 		const set = new Set<string>();
-		if (resolvedSearch.filterStopwords) {
-			for (const w of DEFAULT_STOPWORDS) set.add(w);
-		}
 		for (const w of resolvedSearch.customExclude) {
 			const t = normalizeWordToken(w);
 			if (t) set.add(t);
 		}
-		return set.size > 0 ? set : undefined;
-	}, [resolvedSearch.filterStopwords, resolvedSearch.customExclude]);
+		return set;
+	}, [resolvedSearch.customExclude]);
 
-	const countedWords = useMemo(
+	const singleTokenCustomExclude = useMemo(() => {
+		const set = new Set<string>();
+		for (const token of customExcludeSet) {
+			if (!token.includes(" ")) set.add(token);
+		}
+		return set;
+	}, [customExcludeSet]);
+
+	const rankedWords = useMemo(
 		() =>
 			filterWordsByMinLength(
 				tokenizeAndCount(resolvedSearch.input, {
-					exclude: excludeSet,
+					exclude: stopwordExcludeSet,
+					ngramSize: ngramSizeForTokenMode(resolvedSearch.tokenMode),
 				}),
 				resolvedSearch.minWordLength,
 			),
-		[resolvedSearch.input, excludeSet, resolvedSearch.minWordLength],
+		[
+			resolvedSearch.input,
+			stopwordExcludeSet,
+			resolvedSearch.minWordLength,
+			resolvedSearch.tokenMode,
+		],
 	);
+
+	const frequencyUnit =
+		resolvedSearch.tokenMode === "words" ? "word" : "phrase";
+	const frequencyUnitPlural =
+		resolvedSearch.tokenMode === "words" ? "words" : "phrases";
+
+	const isCustomExcluded = useCallback(
+		(text: string) => {
+			if (customExcludeSet.has(text)) return true;
+			// In phrase modes, a single-token "Also exclude" entry hides any n-gram
+			// that contains that token (backwards-compatible with typed word lists).
+			if (resolvedSearch.tokenMode === "words") return false;
+			return text.split(" ").some((part) => singleTokenCustomExclude.has(part));
+		},
+		[customExcludeSet, resolvedSearch.tokenMode, singleTokenCustomExclude],
+	);
+
+	const frequencyWords = useMemo(
+		() =>
+			limitCloudWords(rankedWords, Math.max(resolvedSearch.maxWords, 100)).map(
+				(word) => ({
+					...word,
+					excluded: isCustomExcluded(word.text),
+				}),
+			),
+		[rankedWords, resolvedSearch.maxWords, isCustomExcluded],
+	);
+
 	const words = useMemo(
-		() => limitCloudWords(countedWords, resolvedSearch.maxWords),
-		[countedWords, resolvedSearch.maxWords],
+		() =>
+			limitCloudWords(
+				rankedWords.filter((word) => !isCustomExcluded(word.text)),
+				resolvedSearch.maxWords,
+			),
+		[rankedWords, resolvedSearch.maxWords, isCustomExcluded],
 	);
 	const hasWords = words.length > 0;
 	const hasSourceText = resolvedSearch.input.trim().length > 0;
-	const hiddenWordCount = countedWords.length - words.length;
+	const matchedWordCount = rankedWords.filter(
+		(word) => !isCustomExcluded(word.text),
+	).length;
+	const hiddenWordCount = Math.max(0, matchedWordCount - words.length);
 	const emptyCloudMessage = hasSourceText
-		? "> No words match the current filters. Loosen Word filters to draw a cloud."
+		? `> No ${frequencyUnitPlural} match the current filters. Loosen Word filters to draw a cloud.`
 		: "> Add text or load a file to see your word cloud preview.";
+	const copyLinkCopiedLabel = inputStoredLocally
+		? "Link copied (text stays on this device)"
+		: undefined;
 
 	const palette = useMemo(
 		() => getGeneratorPalette(resolvedSearch.colors),
@@ -278,8 +362,8 @@ function WordCloudPage() {
 							/>
 							{hiddenWordCount > 0 ? (
 								<p className="font-mono text-xs text-muted-ink">
-									Showing the {words.length} most frequent of{" "}
-									{countedWords.length} words
+									Showing the {words.length} most frequent of {matchedWordCount}{" "}
+									{frequencyUnitPlural}
 								</p>
 							) : null}
 						</div>
@@ -292,6 +376,7 @@ function WordCloudPage() {
 								options={cloud2Options}
 								downloadName={resolvedSearch.input}
 								emptyMessage={emptyCloudMessage}
+								copyLinkCopiedLabel={copyLinkCopiedLabel}
 							/>
 						) : (
 							<WordCloudCanvas
@@ -303,6 +388,7 @@ function WordCloudPage() {
 								options={classicOptions}
 								downloadName={resolvedSearch.input}
 								emptyMessage={emptyCloudMessage}
+								copyLinkCopiedLabel={copyLinkCopiedLabel}
 							/>
 						)}
 					</div>
@@ -322,9 +408,30 @@ function WordCloudPage() {
 							});
 						}}
 					/>
+					{inputStoredLocally ? (
+						<p
+							role="status"
+							className="rounded-xl border border-dashed border-tint/12 px-3 py-2 font-mono text-xs leading-relaxed text-muted-ink"
+						>
+							Source text stays on this device for now — it is longer than a
+							shareable link can hold. Shorter text is still saved in the URL.
+						</p>
+					) : null}
 
 					<Accordion title="Word filters" defaultOpen={false}>
 						<div className="space-y-4 pt-1">
+							<WordCloudOptionSelectField
+								label="Count"
+								value={resolvedSearch.tokenMode}
+								defaultValue={resolvedSearch.tokenMode}
+								options={TOKEN_MODE_OPTIONS}
+								onChange={(tokenMode) =>
+									updateSearch({ tokenMode: tokenMode as TokenMode })
+								}
+								onBlur={(tokenMode) =>
+									updateSearch({ tokenMode: tokenMode as TokenMode })
+								}
+							/>
 							<WordCloudOptionCheckboxField
 								label="Exclude common words (the, you, don't, …)"
 								checked={resolvedSearch.filterStopwords}
@@ -335,7 +442,7 @@ function WordCloudPage() {
 								onBlur={(checked) => updateSearch({ filterStopwords: checked })}
 							/>
 							<WordCloudOptionNumberField
-								label="Max words in the cloud"
+								label={`Max ${frequencyUnitPlural} in the cloud`}
 								value={resolvedSearch.maxWords}
 								defaultValue={resolvedSearch.maxWords}
 								min={MIN_CLOUD_WORDS}
@@ -345,7 +452,11 @@ function WordCloudPage() {
 								onBlur={(maxWords) => updateSearch({ maxWords })}
 							/>
 							<WordCloudOptionNumberField
-								label="Minimum word length"
+								label={
+									resolvedSearch.tokenMode === "words"
+										? "Minimum word length"
+										: "Minimum phrase length"
+								}
 								value={resolvedSearch.minWordLength}
 								defaultValue={resolvedSearch.minWordLength}
 								min={MIN_WORD_LENGTH}
@@ -378,12 +489,32 @@ function WordCloudPage() {
 						</div>
 					</Accordion>
 
-					<Accordion title="Word frequencies" defaultOpen={false}>
+					<Accordion
+						title={
+							resolvedSearch.tokenMode === "words"
+								? "Word frequencies"
+								: "Phrase frequencies"
+						}
+						defaultOpen={false}
+					>
 						<div className="pt-1">
 							<p className="mb-2 font-mono text-xs text-muted-ink">
-								{"// counts for the words currently drawn in the cloud."}
+								{`// click a ${frequencyUnit} to exclude it from the cloud, or click again to restore it.`}
 							</p>
-							<WordFrequencyList words={words} hasSourceText={hasSourceText} />
+							<WordFrequencyList
+								words={frequencyWords}
+								hasSourceText={hasSourceText}
+								itemLabel={frequencyUnit}
+								itemLabelPlural={frequencyUnitPlural}
+								onToggleExclude={(word) => {
+									updateSearch({
+										customExclude: toggleCustomExclude(
+											resolvedSearch.customExclude,
+											word,
+										),
+									});
+								}}
+							/>
 						</div>
 					</Accordion>
 				</div>
