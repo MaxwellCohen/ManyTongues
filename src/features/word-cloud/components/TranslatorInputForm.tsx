@@ -27,6 +27,13 @@ type TranslatorInputFormProps = {
 	onClearRecent?: () => void;
 };
 
+function sourceLanguageLabel(code: string): string {
+	return (
+		TRANSLATOR_SOURCE_LANGUAGE_OPTIONS.find((option) => option.code === code)
+			?.label ?? code
+	);
+}
+
 export function TranslatorInputForm({
 	initialInput,
 	sourceLanguage,
@@ -184,9 +191,11 @@ export function TranslatorInputForm({
 									disabled={loading}
 									className={NEON_GHOST_BUTTON_CLASS}
 									onClick={() => onSelectRecent(entry)}
-									aria-label={`Translate “${entry.phrase}” from ${entry.sourceLanguage}`}
+									aria-label={`Translate “${entry.phrase}” from ${sourceLanguageLabel(entry.sourceLanguage)}`}
 								>
-									<span className="text-neon-cyan">{entry.sourceLanguage}</span>{" "}
+									<span className="text-neon-cyan">
+										{entry.sourceLanguage.toUpperCase()}
+									</span>{" "}
 									{entry.phrase}
 								</button>
 							</li>

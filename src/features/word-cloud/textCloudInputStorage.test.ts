@@ -117,6 +117,7 @@ describe("resolveTextCloudPageSearch", () => {
 			memoryStorage(),
 		);
 		expect(resolved.input).toBe(DEFAULT_GENERATOR_SEARCH.input);
+		expect(resolved.inputLocal).toBe(false);
 	});
 });
 

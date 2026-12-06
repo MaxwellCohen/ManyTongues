@@ -20,6 +20,7 @@ describe("useTranslatePage", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
+		localStorage.clear();
 	});
 
 	it("returns formState and loading from initial search (no phrase in URL)", () => {
@@ -71,6 +72,8 @@ describe("useTranslatePage", () => {
 		expect(result.current.cloudData.length).toBeGreaterThan(0);
 		expect(result.current.palette.length).toBeGreaterThan(0);
 		expect(result.current.cloudOptions).toBeDefined();
+		// Shared-link loads must not be recorded as the viewer's own history.
+		expect(result.current.recentPhrases).toEqual([]);
 	});
 
 	it("calls onSyncToUrl and sets translations when requestTranslate succeeds", async () => {
@@ -126,6 +129,9 @@ describe("useTranslatePage", () => {
 				translated: true,
 			}),
 		);
+		expect(result.current.recentPhrases.map((entry) => entry.phrase)).toEqual([
+			"hello",
+		]);
 		vi.useFakeTimers();
 	});
 

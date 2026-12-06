@@ -81,7 +81,9 @@ export function resolveTextCloudPageSearch(
 
 	const stored = readStoredTextCloudInput(storage);
 	if (stored == null || stored === "") {
-		return resolved;
+		// Nothing parked in this tab (e.g. a link copied elsewhere): drop the stale
+		// flag so the page does not claim text is stored on this device.
+		return { ...resolved, inputLocal: false };
 	}
 
 	return { ...resolved, input: stored };

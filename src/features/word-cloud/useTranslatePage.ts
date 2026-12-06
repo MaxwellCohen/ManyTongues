@@ -79,6 +79,7 @@ export function useTranslatePage({
 			phrase: string,
 			syncInputOnFailure: boolean,
 			sourceLanguage?: string,
+			rememberPhrase = false,
 		) => {
 			const language = sourceLanguage ?? resolvedSearch.sourceLanguage;
 			const applied = applyPhraseTranslationResult(
@@ -90,7 +91,8 @@ export function useTranslatePage({
 			setTranslations(applied.translations);
 			setError(applied.error);
 			onSyncToUrl(applied.urlPatch);
-			if (!applied.error && applied.translations.size > 0) {
+			// Only user-initiated translations go into history, not shared-link loads.
+			if (rememberPhrase && !applied.error && applied.translations.size > 0) {
 				setRecentPhrases(rememberTranslatorPhrase(phrase, language));
 			}
 		},
@@ -165,7 +167,7 @@ export function useTranslatePage({
 			})
 				.then((result) => {
 					if (seq !== requestSeqRef.current) return;
-					handleTranslateResult(result, trimmed, true, sourceLanguage);
+					handleTranslateResult(result, trimmed, true, sourceLanguage, true);
 				})
 				.finally(() => {
 					if (seq === requestSeqRef.current) {
